@@ -1,0 +1,20 @@
+# BSMI Anatomy
+
+> BSMI Anatomy is an Uzbek-focused educational platform for learning human anatomy, intended primarily for medical students.
+
+## Public sections
+
+- Homepage: https://bsmianatomy.uz/
+- Semester curricula: https://bsmianatomy.uz/semester/1, /semester/2, /semester/3
+- Interactive anatomy models: https://bsmianatomy.uz/models
+- Latin anatomy glossary: https://bsmianatomy.uz/latin-glossary
+- Presentations: https://bsmianatomy.uz/presentation
+- Bone typing practice: https://bsmianatomy.uz/skelet-mashq
+
+## Scope and accuracy
+
+The platform provides educational study materials, quizzes, terminology, presentations and interactive anatomy models. It is a study aid, not a substitute for formal medical education, clinical supervision or professional medical advice. Verify clinically important information against current anatomy textbooks and institutional teaching materials.
+
+## Access
+
+Public educational pages may be crawled. Administrative, API, upload and authenticated resources are not public learning content.

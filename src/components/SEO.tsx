@@ -14,11 +14,12 @@ export interface SEOProps {
   author?: string;
 }
 
-const DEFAULT_TITLE = "BSMI Anatomy - Odam Anatomiyasi Bo'yicha Interaktiv Ta'lim Portali";
-const DEFAULT_DESCRIPTION = "Buxoro Davlat Tibbiyot Instituti Odam anatomiyasi kafedrasi elektron ta'lim platformasi. 1, 2, 3-semestr to'liq nazariy darsliklari, 1200+ interaktiv testlar, 3D modellar va lotincha anatomik lug'at.";
-const DEFAULT_KEYWORDS = "anatomiya, odam anatomiyasi, tibbiyot, BSMI, anatomiya testlari, 3D anatomiya, osteologiya, miologiya, splanxnologiya, nevrologiya, lotincha terminlar, tibbiyot instituti";
-const DEFAULT_OG_IMAGE = "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1200&h=630&q=80";
-const SITE_NAME = "BSMI Medical Anatomy";
+const SITE_URL = "https://bsmianatomy.uz";
+const DEFAULT_TITLE = "BSMI Anatomy — Odam anatomiyasi bo‘yicha ta’lim platformasi";
+const DEFAULT_DESCRIPTION = "BSMI Anatomy — tibbiyot talabalari uchun odam anatomiyasi darslari, anatomiya testlari, 3D anatomik atlas va lotincha terminlar lug‘ati.";
+const DEFAULT_KEYWORDS = "anatomiya, odam anatomiyasi, anatomiya testlari, anatomiya darslari, anatomiya onlayn, tibbiyot talabalari uchun anatomiya, BSMI Anatomy, anatomik atlas, odam organizmining tuzilishi";
+const DEFAULT_OG_IMAGE = `${SITE_URL}/bsmi.jpg`;
+const SITE_NAME = "BSMI Anatomy";
 
 export function SEO({
   title,
@@ -33,7 +34,7 @@ export function SEO({
   author = "BSMI Odam Anatomiyasi Kafedrasi"
 }: SEOProps) {
   const location = useLocation();
-  const currentUrl = typeof window !== 'undefined' ? `${window.location.origin}${location.pathname}` : '';
+  const currentUrl = typeof window !== 'undefined' ? `${window.location.origin}${location.pathname}` : `${SITE_URL}${location.pathname}`;
   const finalCanonical = canonicalUrl || currentUrl;
 
   const fullTitle = title 
@@ -42,33 +43,49 @@ export function SEO({
 
   const schemaOrgJSONLD = {
     "@context": "https://schema.org",
-    "@type": ogType === 'article' ? "MedicalWebPage" : "EducationalOrganization",
-    "name": fullTitle,
-    "description": description,
-    "url": finalCanonical,
-    "image": ogImage,
-    "provider": {
-      "@type": "CollegeOrUniversity",
-      "name": "Buxoro Davlat Tibbiyot Instituti",
-      "alternateName": "BSMI"
-    },
-    ...(ogType === 'article' && {
-      "author": {
+    "@graph": [
+      {
         "@type": "Organization",
-        "name": author
+        "@id": `${SITE_URL}/#organization`,
+        "name": SITE_NAME,
+        "url": SITE_URL,
+        "logo": { "@type": "ImageObject", "url": `${SITE_URL}/android-chrome-512x512.png` },
+        "description": DEFAULT_DESCRIPTION
       },
-      ...(publishedTime && { "datePublished": publishedTime }),
-      ...(modifiedTime && { "dateModified": modifiedTime })
-    })
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        "url": SITE_URL,
+        "name": SITE_NAME,
+        "publisher": { "@id": `${SITE_URL}/#organization` },
+        "inLanguage": ["uz", "ru", "en"]
+      },
+      {
+        "@type": ogType === 'article' ? "Article" : "WebPage",
+        "@id": `${finalCanonical}#webpage`,
+        "name": fullTitle,
+        "description": description,
+        "url": finalCanonical,
+        "image": { "@type": "ImageObject", "url": ogImage },
+        "isPartOf": { "@id": `${SITE_URL}/#website` },
+        "publisher": { "@id": `${SITE_URL}/#organization` },
+        ...(ogType === 'article' && {
+          "author": { "@type": "Organization", "name": author },
+          ...(publishedTime && { "datePublished": publishedTime }),
+          ...(modifiedTime && { "dateModified": modifiedTime })
+        })
+      }
+    ]
   };
 
   return (
-    <Helmet>
+    <Helmet htmlAttributes={{ lang: 'uz' }}>
       {/* Standard Meta Tags */}
       <title>{fullTitle}</title>
       <meta name="description" content={description} />
       <meta name="keywords" content={keywords} />
       <meta name="author" content={author} />
+      <meta name="application-name" content={SITE_NAME} />
       <link rel="canonical" href={finalCanonical} />
 
       {noindex ? (
@@ -85,7 +102,11 @@ export function SEO({
       <meta property="og:url" content={finalCanonical} />
       <meta property="og:image" content={ogImage} />
       <meta property="og:image:alt" content={fullTitle} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
       <meta property="og:locale" content="uz_UZ" />
+      <meta property="og:locale:alternate" content="ru_RU" />
+      <meta property="og:locale:alternate" content="en_US" />
 
       {/* Twitter Meta Tags */}
       <meta name="twitter:card" content="summary_large_image" />

@@ -1,0 +1,84 @@
+# BSMI Anatomy SEO / GEO audit
+
+Audit date: 2026-11-29
+
+## Scope
+
+Checked the Vite + React SPA architecture, React Router routes, existing `SEO` usage, `index.html`, Vercel rewrites, public assets, and the Express production fallback. No production deployment, database write, secret, verification token, or analytics identifier was created.
+
+## Initial verified findings
+
+### High
+
+- `index.html` had only a generic title and no fallback description, robots directive, or canonical URL. Search crawlers that do not execute the full SPA could therefore receive weak metadata.
+- There was no repository-owned `robots.txt`, `sitemap.xml`, or AI-readable public content guide.
+- The existing JSON-LD emitted `EducationalOrganization` for every route, including quizzes, topic pages, and the homepage. That was semantically inaccurate and could create misleading entity data.
+
+### Medium
+
+- Runtime route metadata was present on most public pages through `src/components/SEO.tsx`, but it did not provide a consistent Organization/WebSite/WebPage graph.
+- The app uses client-side routing and lazy-loaded pages. This is a crawlability limitation for bots that do not fully execute JavaScript; a full SSR migration would be a separate architectural project and was not introduced in this audit.
+- Locale selection is client-side rather than URL-based. True per-language canonical URLs and hreflang alternates cannot be truthfully emitted until localized URL routes exist.
+
+### Not confirmed
+
+- No Lighthouse run was available in the current execution environment, so no Core Web Vitals or numeric SEO score is claimed.
+- No Google Search Console, Bing Webmaster Tools, Analytics, or crawler access report was available, so indexing, bot access, ranking, and AI visibility were not assumed.
+- No broken-link crawl or external competitor crawl was claimed.
+
+## Implemented changes
+
+- Improved `src/components/SEO.tsx`:
+  - stable BSMI Anatomy title and description defaults;
+  - canonical URL fallback to `https://bsmianatomy.uz`;
+  - consistent robots directives;
+  - Open Graph and Twitter metadata including image dimensions and alternate locales;
+  - truthful `Organization`, `WebSite`, and `WebPage`/`Article` JSON-LD graph;
+  - `lang="uz"` on the document metadata layer.
+- Improved `index.html` fallback metadata:
+  - `lang="uz"`;
+  - descriptive title, description, robots and canonical tags.
+- Added `public/robots.txt`:
+  - allows public content;
+  - disallows `/admin`, `/api/` and `/uploads/`;
+  - references the sitemap.
+- Added `public/sitemap.xml` for verified public route families only. Authenticated, admin, quiz-instance and dynamic topic URLs were not fabricated.
+- Added `public/llms.txt` as an informational public content map. It is not treated as an indexing or AI recommendation guarantee.
+
+## Validation
+
+- `npm run build`: passed.
+- `node --test tests/*.test.mjs`: passed, 49 tests, 0 failures.
+- `npm run lint`: failed on existing repository-wide JSX type errors (`JSX.IntrinsicElements` missing across many existing `.tsx` files). This is not reported as fixed because it requires a separate TypeScript/React type configuration investigation.
+
+## Files changed
+
+- `src/components/SEO.tsx`
+- `index.html`
+- `public/robots.txt`
+- `public/sitemap.xml`
+- `public/llms.txt`
+- `SEO_REPORT.md`
+
+## Remaining work / manual actions
+
+1. Deploy the commit and verify these live URLs return the intended files:
+   - `https://bsmianatomy.uz/robots.txt`
+   - `https://bsmianatomy.uz/sitemap.xml`
+   - `https://bsmianatomy.uz/llms.txt`
+2. Add `https://bsmianatomy.uz/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
+3. Add a real Search Console verification token and Bing verification token through environment/configuration only; no tokens were invented here.
+4. Add a real GA4 Measurement ID through environment/configuration only if analytics consent and privacy requirements are satisfied.
+5. Run Lighthouse and PageSpeed Insights against the deployed site. Record LCP, INP, CLS and SEO values before making performance claims.
+6. Consider URL-based locale routes (`/uz/`, `/ru/`, `/en/`) before implementing hreflang. The current localStorage language switch does not establish separate crawlable translations.
+7. Consider SSR/SSG or route prerendering if Search Console inspection shows that important topic content is not rendered for crawlers.
+
+## 30 / 60 / 90 day plan
+
+- 30 days: submit sitemap, inspect indexing, fix discovered 404/redirect/canonical issues, run Lighthouse on mobile and desktop, and verify public metadata with Rich Results and social preview tools.
+- 60 days: publish or improve genuinely reviewed anatomy topic pages, add references and update dates, strengthen internal links between semesters, glossary, models, quizzes and presentations, and monitor Search Console queries.
+- 90 days: evaluate locale URL architecture, add reviewed FAQ/Article/Course schema only where the visible content supports it, improve the largest performance bottlenecks from field data, and review AI/search citations without claiming guaranteed visibility.
+
+## Safety and accuracy note
+
+No fake reviews, ratings, authors, affiliations, verification tokens, analytics IDs, medical claims, or search rankings were added. The platform remains an educational study aid and should not be presented as a substitute for professional medical advice.
