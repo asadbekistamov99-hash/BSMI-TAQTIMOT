@@ -27,7 +27,7 @@ import PomodoroTimer from './components/PomodoroTimer';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useSettings } from './hooks/useSettings';
 import { Microscope } from 'lucide-react';
-import bsmiLogo from './assets/images/bsmi.jpg';
+import bsmiLogo from './assets/images/bsmi.webp';
 
 function ShortcutHandler() {
   const navigate = useNavigate();

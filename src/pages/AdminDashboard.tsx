@@ -10,7 +10,7 @@ import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../cons
 import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
 import { deduplicateAndMergeTopics, cleanupFirestoreDuplicateTopics } from '../lib/topicDeduplication';
 import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
-import bsmiLogo from '../assets/images/bsmi.jpg';
+import bsmiLogo from '../assets/images/bsmi.webp';
 import { ref, uploadBytes, getDownloadURL, uploadBytesResumable } from 'firebase/storage';
 import mammoth from 'mammoth';
 import '@google/model-viewer';

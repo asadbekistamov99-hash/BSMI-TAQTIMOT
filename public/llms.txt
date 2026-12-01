@@ -4,12 +4,14 @@
 
 ## Public sections
 
-- Homepage: https://bsmianatomy.uz/
-- Semester curricula: https://bsmianatomy.uz/semester/1, /semester/2, /semester/3
-- Interactive anatomy models: https://bsmianatomy.uz/models
-- Latin anatomy glossary: https://bsmianatomy.uz/latin-glossary
-- Presentations: https://bsmianatomy.uz/presentation
-- Bone typing practice: https://bsmianatomy.uz/skelet-mashq
+- [Homepage](https://bsmianatomy.uz/)
+- [Semester 1 curriculum](https://bsmianatomy.uz/semester/1)
+- [Semester 2 curriculum](https://bsmianatomy.uz/semester/2)
+- [Semester 3 curriculum](https://bsmianatomy.uz/semester/3)
+- [Interactive anatomy models](https://bsmianatomy.uz/models)
+- [Latin anatomy glossary](https://bsmianatomy.uz/latin-glossary)
+- [Presentations](https://bsmianatomy.uz/presentation)
+- [Bone typing practice](https://bsmianatomy.uz/skelet-mashq)
 
 ## Scope and accuracy
 

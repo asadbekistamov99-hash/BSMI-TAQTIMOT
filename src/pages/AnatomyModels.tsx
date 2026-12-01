@@ -20,11 +20,11 @@ import { auth, googleProvider } from '../lib/firebase';
 import { signInWithPopup } from 'firebase/auth';
 
 // Premium 3D Generated System Backdrops
-import skeletalBackdrop from '../assets/images/skeletal_system_backdrop_1783853676839.jpg';
-import muscularBackdrop from '../assets/images/muscular_system_backdrop_1783853695747.jpg';
-import organsBackdrop from '../assets/images/internal_organs_backdrop_1783853721565.jpg';
-import nervousBackdrop from '../assets/images/nervous_system_backdrop_1783853738336.jpg';
-import circulatoryBackdrop from '../assets/images/circulatory_system_backdrop_1783853755670.jpg';
+import skeletalBackdrop from '../assets/images/skeletal_system_backdrop_1783853676839.webp';
+import muscularBackdrop from '../assets/images/muscular_system_backdrop_1783853695747.webp';
+import organsBackdrop from '../assets/images/internal_organs_backdrop_1783853721565.webp';
+import nervousBackdrop from '../assets/images/nervous_system_backdrop_1783853738336.webp';
+import circulatoryBackdrop from '../assets/images/circulatory_system_backdrop_1783853755670.webp';
 
 const SYSTEM_BACKDROPS: Record<string, string> = {
   bone: skeletalBackdrop,
@@ -594,6 +594,9 @@ function ModelCard({
             <img
               src={model.thumbnail}
               alt={tr(model.title)}
+              width="640"
+              height="360"
+              decoding="async"
               onError={() => setImgOk(false)}
               referrerPolicy="no-referrer"
               loading="lazy"

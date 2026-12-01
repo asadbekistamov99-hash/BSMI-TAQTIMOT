@@ -679,6 +679,9 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
                 <img 
                   src={settings.logoUrl} 
                   alt={settings.siteName} 
+                  width="48"
+                  height="48"
+                  decoding="async"
                   className="w-full h-full object-contain"
                   referrerPolicy="no-referrer"
                   onError={(e) => {
@@ -914,7 +917,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
                     )}
                     <span className="text-[11px] xl:text-xs font-black text-brand-primary uppercase truncate max-w-[80px] xl:max-w-[100px]">{user.displayName || 'User'}</span>
                   </div>
-                  <button onClick={handleGoogleLogout} className="text-brand-muted hover:text-red-500 hover:bg-red-50 border border-slate-200 p-2 rounded-full transition-colors" title="Chiqish / Log out">
+                  <button onClick={handleGoogleLogout} aria-label="Chiqish" className="text-brand-muted hover:text-red-500 hover:bg-red-50 border border-slate-200 p-2 rounded-full transition-colors" title="Chiqish / Log out">
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -985,7 +988,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
 
             <GlobalSearch />
             
-            <button onClick={() => setIsOpen(!isOpen)} className="text-slate-600">
+            <button onClick={() => setIsOpen(!isOpen)} aria-label={isOpen ? 'Menyuni yopish' : 'Menyuni ochish'} className="text-slate-600">
               {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
@@ -1254,6 +1257,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
           <div className="bg-white rounded-[32px] p-6 sm:p-8 max-w-2xl w-full border border-slate-100 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 my-8">
             <button 
               onClick={() => setIsProfileOpen(false)}
+              aria-label="Profil oynasini yopish"
               className="absolute top-6 right-6 p-2 text-slate-400 hover:text-slate-600 rounded-full bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer"
             >
               <X className="w-4 h-4" />

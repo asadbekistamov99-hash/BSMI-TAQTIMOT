@@ -266,7 +266,7 @@ export default function Home({ isAdmin: isAdminProp, user }: { isAdmin?: boolean
 
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col min-h-[1200px]">
       <SEO 
         title={settings?.siteName ? `${settings.siteName} - Odam Anatomiyasi Platformasi` : "BSMI Anatomy - Odam Anatomiyasi Bo'yicha Interaktiv Ta'lim Portali"}
         description={settings?.tagline || "Buxoro Davlat Tibbiyot Instituti Odam anatomiyasi kafedrasi elektron ta'lim portali. 1, 2, 3-semestr to'liq fan dasturi, 1200+ testlar, 3D modellar va klinik keyslar."}
@@ -291,7 +291,7 @@ export default function Home({ isAdmin: isAdminProp, user }: { isAdmin?: boolean
                   if (title.includes('professional')) {
                     return (
                       <>
-                        {title.split('professional')[0]} <br /><span className="text-brand-accent">professional</span> {title.split('professional')[1]}
+                        {title.split('professional')[0]} <br /><span className="text-red-300">professional</span> {title.split('professional')[1]}
                       </>
                     );
                   }

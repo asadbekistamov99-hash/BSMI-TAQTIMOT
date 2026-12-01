@@ -15,11 +15,11 @@ import {
 } from '../lib/aiChatSessions';
 import SEO from '../components/SEO';
 
-import skeletalDiag from '../assets/images/skeletal_system_backdrop_1783853676839.jpg';
-import muscularDiag from '../assets/images/muscular_system_backdrop_1783853695747.jpg';
-import nervousDiag from '../assets/images/nervous_system_backdrop_1783853738336.jpg';
-import circulatoryDiag from '../assets/images/circulatory_system_backdrop_1783853755670.jpg';
-import visceralDiag from '../assets/images/internal_organs_backdrop_1783853721565.jpg';
+import skeletalDiag from '../assets/images/skeletal_system_backdrop_1783853676839.webp';
+import muscularDiag from '../assets/images/muscular_system_backdrop_1783853695747.webp';
+import nervousDiag from '../assets/images/nervous_system_backdrop_1783853738336.webp';
+import circulatoryDiag from '../assets/images/circulatory_system_backdrop_1783853755670.webp';
+import visceralDiag from '../assets/images/internal_organs_backdrop_1783853721565.webp';
 
 const ANATOMICAL_DIAGRAMS = [
   {

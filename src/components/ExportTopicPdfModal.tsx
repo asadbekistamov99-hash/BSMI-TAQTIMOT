@@ -5,7 +5,7 @@ import {
   Presentation, ChevronRight
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import bsmiLogo from '../assets/images/bsmi.jpg';
+import bsmiLogo from '../assets/images/bsmi.webp';
 
 interface ExportTopicPdfModalProps {
   topic: any;

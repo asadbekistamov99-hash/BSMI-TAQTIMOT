@@ -48,6 +48,34 @@
   }
 }
 
+/* WCAG AA contrast fixes for the light application surfaces. Components that
+   intentionally sit on dark panels are restored below. */
+.text-slate-400,
+.text-brand-muted {
+  color: #475569 !important;
+}
+.text-cyan-600 {
+  color: #0e7490 !important;
+}
+.bg-slate-900 .text-slate-400,
+.bg-slate-950 .text-slate-400,
+.bg-brand-primary .text-slate-400,
+.bg-slate-900 .text-brand-muted,
+.bg-slate-950 .text-brand-muted,
+.bg-brand-primary .text-brand-muted {
+  color: #cbd5e1 !important;
+}
+.bg-slate-900 {
+  color: #cbd5e1;
+}
+.bg-slate-100.text-slate-500 {
+  color: #475569 !important;
+}
+.bg-rose-50 .text-rose-600,
+.bg-rose-50 .text-rose-500 {
+  color: #be123c !important;
+}
+
 .prose h1, .prose h2, .prose h3 {
   @apply font-bold tracking-tight text-brand-text mt-8 mb-4;
 }

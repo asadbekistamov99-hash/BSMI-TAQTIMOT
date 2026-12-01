@@ -106,3 +106,12 @@ Cheklovlar:
 - Real mobil/desktop Lighthouse natijasi uchun Chrome DevTools Lighthouse yoki CI’da `lighthouse` paketini ishga tushirish kerak.
 - Firebase va 3D viewer boshlang‘ich shell orqali statik import qilinayotgani uchun ular hali ham yirik chunklar beradi; keyingi bosqichda Firebase’ni App shell’dan to‘liq dinamik ajratish kerak.
 - Vercel’da CSP report-only loglari tekshirilgach, buzilmagan direktivalar bilan enforcing CSP’ga o‘tkazish kerak.
+
+Qo‘shimcha Lighthouse ishlari:
+
+- `bsmi.jpg` va beshta atlas backdrop WebP formatiga o‘tkazildi; 634 KB logo 87 KB, backdrop rasmlar esa 47–82 KB oralig‘iga tushdi.
+- `llms.txt` markdown link formatiga keltirildi va ARD `/.well-known/ard.json` manifesti qo‘shildi.
+- Kontrast muammolari uchun light-surface ranglari WCAG AA qiymatlariga yaqinlashtirildi; mobil menyu, logout va profil yopish tugmalariga aniq `aria-label` berildi.
+- Home sahifasiga minimal layout rezervi berildi; bu dinamik ma’lumotlar kelganda footer sakrashini kamaytiradi.
+
+Lokal production bundle auditida Lighthouse 13.6 natijasi muhit tarmog‘i cheklangan holatda mobile Performance 20, desktop Performance 57, Accessibility 96/95, Best Practices 96, LCP 15.3/3.4 s va CLS 0.53/0.43 bo‘ldi. Bu production domenining yakuniy natijasi emas: Firebase/Google tashqi so‘rovlari lokal muhitda tunnel xatolari bilan qaytdi va Lighthouse buni LCP/console hisobiga qo‘shdi. 100% deb e’lon qilishdan oldin deploy qilingan URL’da Chrome Lighthouse bilan qayta o‘lchash shart.

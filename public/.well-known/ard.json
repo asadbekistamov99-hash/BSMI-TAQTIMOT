@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:bsmianatomy:education:anatomy-platform",
+      "displayName": "BSMI Anatomy educational platform",
+      "type": "text/html",
+      "url": "https://bsmianatomy.uz/",
+      "description": "An Uzbek-focused anatomy learning platform for medical students with curricula, anatomy tests, terminology and interactive models.",
+      "representativeQueries": [
+        "How can I study human anatomy online in Uzbek?",
+        "Where can medical students practice anatomy tests?"
+      ],
+      "capabilities": ["human-anatomy-learning", "anatomy-tests", "latin-anatomy-glossary", "interactive-anatomy-models"],
+      "tags": ["anatomy", "medical education", "Uzbekistan", "BSMI Anatomy"],
+      "version": "1.0"
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { dbService, isSupabaseEnabled, isAppwriteEnabled } from '../lib/dbService';
 import { SystemSettings } from '../types';
-import bsmiLogo from '../assets/images/bsmi.jpg';
+import bsmiLogo from '../assets/images/bsmi.webp';
 
 export function normalizeTelegram(val?: string): string {
   if (!val) return '@Medai_support_bot';
