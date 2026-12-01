@@ -25,5 +25,22 @@ export default defineConfig(({mode}) => {
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
     },
+    build: {
+      sourcemap: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('@google/model-viewer') || id.includes('/three/')) return '3d-viewer';
+            if (id.includes('firebase')) return 'firebase';
+            if (id.includes('recharts')) return 'charts';
+            if (id.includes('lucide-react')) return 'icons';
+            if (id.includes('react-markdown') || id.includes('remark') || id.includes('rehype')) return 'markdown';
+            if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) return 'react-core';
+            return undefined;
+          },
+        },
+      },
+    },
   };
 });

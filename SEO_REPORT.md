@@ -82,3 +82,27 @@ Checked the Vite + React SPA architecture, React Router routes, existing `SEO` u
 ## Safety and accuracy note
 
 No fake reviews, ratings, authors, affiliations, verification tokens, analytics IDs, medical claims, or search rankings were added. The platform remains an educational study aid and should not be presented as a substitute for professional medical advice.
+## Lighthouse/performance ishlari — 2026-12-01
+
+Ushbu ishda Lighthouse ballari qayta o‘lchanmadi: muhitda `lighthouse` CLI mavjud emas, `npx` esa registry cache yo‘qligi sabab paketni yuklay olmadi. Shu sababli keyingi ballar o‘ylab topilmagan.
+
+Amalga oshirilgan xavfsiz o‘zgarishlar:
+
+- Vite source map va manual chunking: React core, Firebase, 3D viewer/Three.js, chart, markdown va icon paketlari alohida chunklarga ajratildi.
+- Google Fonts importi CSS ichidagi render-blocking `@import`dan preconnect + non-blocking stylesheet yuklashga o‘tkazildi.
+- Footer logotipi va related-model thumbnail uchun `width`, `height`, `decoding="async"` qo‘shildi.
+- Express response headerlari qo‘shildi: CSP, COOP, HSTS (faqat HTTPS/production), `nosniff`, Referrer-Policy va Permissions-Policy.
+- Vercel uchun xavfsizlik headerlari qo‘shildi. CSP production’da avval `Content-Security-Policy-Report-Only` sifatida kuzatiladi, chunki Firebase, Google API, tashqi model iframe’lari va media manbalari mavjud.
+
+Tekshiruv:
+
+- `npm run build`: muvaffaqiyatli.
+- `node --test tests/*.test.mjs`: 49/49 muvaffaqiyatli.
+- Lokal `GET /`: 200 va xavfsizlik headerlari mavjud.
+- `npm run lint`: mavjud repository-wide JSX typing xatolari sabab muvaffaqiyatsiz; buildga ta’sir qilmaydi, lekin alohida TypeScript konfiguratsiya ishidir.
+
+Cheklovlar:
+
+- Real mobil/desktop Lighthouse natijasi uchun Chrome DevTools Lighthouse yoki CI’da `lighthouse` paketini ishga tushirish kerak.
+- Firebase va 3D viewer boshlang‘ich shell orqali statik import qilinayotgani uchun ular hali ham yirik chunklar beradi; keyingi bosqichda Firebase’ni App shell’dan to‘liq dinamik ajratish kerak.
+- Vercel’da CSP report-only loglari tekshirilgach, buzilmagan direktivalar bilan enforcing CSP’ga o‘tkazish kerak.

@@ -17,6 +17,9 @@ export default function Footer() {
                 <img 
                   src={settings.logoUrl} 
                   alt={settings.siteName} 
+                  width="40"
+                  height="40"
+                  decoding="async"
                   className="w-full h-full object-contain"
                   referrerPolicy="no-referrer"
                   onError={(e) => {

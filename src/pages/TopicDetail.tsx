@@ -47,6 +47,9 @@ function RelatedModelThumb({ src, alt }: { src?: string; alt: string }) {
     <img
       src={src}
       alt={alt}
+      width="160"
+      height="160"
+      decoding="async"
       onError={() => setOk(false)}
       referrerPolicy="no-referrer"
       loading="lazy"
