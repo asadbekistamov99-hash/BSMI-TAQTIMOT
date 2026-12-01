@@ -126,6 +126,13 @@ export default function App() {
   }, [user?.uid]);
 
   useEffect(() => {
+    // Never hold the complete application behind a remote auth request. The
+    // auth listener will still update the user when it resolves, while this
+    // guard keeps the public learning pages fast on slow/mobile networks.
+    const authFallbackTimer = window.setTimeout(() => {
+      setLoading(false);
+    }, 1200);
+
     const checkLocalGuest = () => {
       const localGuest = sessionStorage.getItem('virtualGuestUser');
       const isGuestModeFull = sessionStorage.getItem('guestModeFullAccess') === 'true';
@@ -238,6 +245,7 @@ export default function App() {
     });
 
     return () => {
+      window.clearTimeout(authFallbackTimer);
       unsubscribe();
       if (unsubscribeUserDoc) {
         unsubscribeUserDoc();
