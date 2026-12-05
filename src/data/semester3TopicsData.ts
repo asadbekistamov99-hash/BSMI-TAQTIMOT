@@ -1,7 +1,8 @@
 import { Topic } from '../types';
 import { SEMESTER_3_GLOSSARY_TERMS } from './semester3GlossaryTerms';
+import { enrichTopics } from './enrichTopics';
 
-export const SEMESTER_3_DETAILED_TOPICS: Topic[] = [
+export const SEMESTER_3_DETAILED_TOPICS: Topic[] = enrichTopics([
   {
     id: "sem_3_top_1",
     semester: 3,
@@ -2611,4 +2612,4 @@ Chakka suyagi toshsimon qismining eng chuqur sohasida joylashgan. Suyak labirint
       "https://www.youtube.com/watch?v=kYJvMOHp3L4"
     ]
   }
-];
+]);

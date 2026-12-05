@@ -1,7 +1,8 @@
 import { Topic } from '../types';
 import { SEMESTER_1_GLOSSARY_TERMS } from './semester1GlossaryTerms';
+import { enrichTopics } from './enrichTopics';
 
-export const SEMESTER_1_DETAILED_TOPICS: Topic[] = [
+export const SEMESTER_1_DETAILED_TOPICS: Topic[] = enrichTopics([
   // 1-mavzu
   {
     id: "sem_1_top_1",
@@ -776,4 +777,4 @@ Katta quymich teshigidan *m. piriformis* o'tib, uni 2 ta teshikka ajratadi:
     latinTerms: SEMESTER_1_GLOSSARY_TERMS.filter(t => t.topicOrder === 13).map(t => `${t.latin} (${t.uzbek})`),
     terms: SEMESTER_1_GLOSSARY_TERMS.filter(t => t.topicOrder === 13)
   }
-];
+]);

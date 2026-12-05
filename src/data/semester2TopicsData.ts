@@ -1,7 +1,8 @@
 import { Topic } from '../types';
 import { SEMESTER_2_GLOSSARY_TERMS } from './semester2GlossaryTerms';
+import { enrichTopics } from './enrichTopics';
 
-export const SEMESTER_2_DETAILED_TOPICS: Topic[] = [
+export const SEMESTER_2_DETAILED_TOPICS: Topic[] = enrichTopics([
   // 1-mavzu
   {
     id: "sem_2_top_1",
@@ -718,4 +719,4 @@ Chap o'mrov suyagi ustidagi limfa tugunining (*Nodus lymphaticus supraclavicular
     latinTerms: SEMESTER_2_GLOSSARY_TERMS.filter(t => t.topicOrder === 13).map(t => `${t.latin} (${t.uzbek})`),
     terms: SEMESTER_2_GLOSSARY_TERMS.filter(t => t.topicOrder === 13)
   }
-];
+]);
