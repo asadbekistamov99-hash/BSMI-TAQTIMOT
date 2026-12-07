@@ -8,6 +8,7 @@ import { onAuthStateChanged, signOut, signInWithPopup } from 'firebase/auth';
 import { Topic, Quiz, AtlasEntry, UserPayment, Announcement, MidtermFile, Semester } from '../types';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
 import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
+import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from '../data/trigeminalNervePdfContent';
 import { deduplicateAndMergeTopics, cleanupFirestoreDuplicateTopics } from '../lib/topicDeduplication';
 import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
 import bsmiLogo from '../assets/images/bsmi.webp';
@@ -2413,6 +2414,31 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
       // appearing as separate copies of the same lesson.
       const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(validTopics);
       setTopics(mergedTopics);
+
+      // One-time migration: replace the legacy Firestore copy of the V nerve
+      // lesson even when no duplicate document exists.
+      const trigeminal = mergedTopics.find((t: any) => Number(t.semester) === 3 && Number(t.order) === 10);
+      if (trigeminal && trigeminal.id === 'sem_3_top_10' && trigeminal.contentSourceVersion !== TRIGEMINAL_PDF_CONTENT_VERSION) {
+        await updateDoc(doc(db, 'topics', 'sem_3_top_10'), {
+          title: {
+            uz: '5-juft bosh miya nervi: n. trigeminus (uch shoxli nerv) va uning yo‘nalishidagi tugunlar',
+            ru: 'V пара черепных нервов: тройничный нерв и связанные с ним узлы',
+            en: 'Cranial Nerve V: Trigeminal nerve and associated ganglia'
+          },
+          theory: { uz: TRIGEMINAL_PDF_THEORY, ru: TRIGEMINAL_PDF_THEORY, en: TRIGEMINAL_PDF_THEORY },
+          references: TRIGEMINAL_PDF_REFERENCES,
+          contentSourceVersion: TRIGEMINAL_PDF_CONTENT_VERSION,
+          order: 10,
+          semester: 3
+        });
+        setTopics(prev => prev.map(t => t.id === 'sem_3_top_10' ? {
+          ...t,
+          title: { uz: '5-juft bosh miya nervi: n. trigeminus (uch shoxli nerv) va uning yo‘nalishidagi tugunlar' },
+          theory: { uz: TRIGEMINAL_PDF_THEORY },
+          references: TRIGEMINAL_PDF_REFERENCES,
+          contentSourceVersion: TRIGEMINAL_PDF_CONTENT_VERSION
+        } : t));
+      }
 
       // Clean legacy duplicates once per admin-session, preserving the merged,
       // richest document under the canonical topic ID.

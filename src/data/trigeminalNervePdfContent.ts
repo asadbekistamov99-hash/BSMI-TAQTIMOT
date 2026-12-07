@@ -1,5 +1,7 @@
 import type { TopicReference } from '../types';
 
+export const TRIGEMINAL_PDF_CONTENT_VERSION = 'teacher-pdf-v1';
+
 export const TRIGEMINAL_PDF_THEORY = `# 3-semestr: 5-juft bosh miya nervi
 
 ## Mavzu rejasi
