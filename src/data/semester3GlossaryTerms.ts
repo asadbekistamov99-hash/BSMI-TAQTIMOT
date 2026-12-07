@@ -165,6 +165,16 @@ export const SEMESTER_3_GLOSSARY_TERMS: TopicGlossaryTerm[] = [
   { id: "s3_t10_12", semester: 3, topicOrder: 10, latin: "Ganglion oticum", uzbek: "Quloq tuguni (V3 bilan bog'liq parasimpatik tugun)", russian: "Ушной узел", english: "Otic ganglion" },
   { id: "s3_t10_13", semester: 3, topicOrder: 10, latin: "Ganglion submandibulare", uzbek: "Jag' osti tuguni", russian: "Поднижнечелюстной узел", english: "Submandibular ganglion" },
   { id: "s3_t10_14", semester: 3, topicOrder: 10, latin: "Neuralgia nervi trigemini", uzbek: "Trigeminal nevralgiya (yuzdagi kuchli sanchuvchi og'riq)", russian: "Невралгия тройничного нерва", english: "Trigeminal neuralgia" },
+  { id: "s3_t10_15", semester: 3, topicOrder: 10, latin: "Nucleus sensorius superior (nucleus pontinus)", uzbek: "Yuqori sezgi (ko‘prik) yadrosi", russian: "Верхнее чувствительное (мостовое) ядро", english: "Principal sensory nucleus" },
+  { id: "s3_t10_16", semester: 3, topicOrder: 10, latin: "Nucleus tractus spinalis n. trigemini", uzbek: "Uch shoxli nerv orqa miya yo‘li yadrosi", russian: "Спинномозговое ядро тройничного нерва", english: "Spinal trigeminal nucleus" },
+  { id: "s3_t10_17", semester: 3, topicOrder: 10, latin: "Nucleus tractus mesencephalicus n. trigemini", uzbek: "Uch shoxli nervning o‘rta miya yo‘li yadrosi", russian: "Мезенцефалическое ядро тройничного нерва", english: "Mesencephalic trigeminal nucleus" },
+  { id: "s3_t10_18", semester: 3, topicOrder: 10, latin: "Nucleus motorius n. trigemini", uzbek: "Uch shoxli nervning harakat yadrosi", russian: "Двигательное ядро тройничного нерва", english: "Trigeminal motor nucleus" },
+  { id: "s3_t10_19", semester: 3, topicOrder: 10, latin: "Radix sensoria et radix motoria", uzbek: "Sezgi va harakat ildizlari", russian: "Чувствительный и двигательный корешки", english: "Sensory and motor roots" },
+  { id: "s3_t10_20", semester: 3, topicOrder: 10, latin: "Cavum trigeminale (Meckeli)", uzbek: "Uch shoxli nerv bo‘shlig‘i (Meckel bo‘shlig‘i)", russian: "Тройничная полость (Меккеля)", english: "Trigeminal cave (Meckel's cave)" },
+  { id: "s3_t10_21", semester: 3, topicOrder: 10, latin: "Nervus auriculotemporalis", uzbek: "Quloq-chakka nervi", russian: "Ушно-височный нерв", english: "Auriculotemporal nerve" },
+  { id: "s3_t10_22", semester: 3, topicOrder: 10, latin: "Nervus mentalis", uzbek: "Enak nervi", russian: "Подбородочный нерв", english: "Mental nerve" },
+  { id: "s3_t10_23", semester: 3, topicOrder: 10, latin: "Plexus dentalis superior", uzbek: "Yuqori tish chigali", russian: "Верхнее зубное сплетение", english: "Superior dental plexus" },
+  { id: "s3_t10_24", semester: 3, topicOrder: 10, latin: "Lemniscus trigeminalis", uzbek: "Uch shoxli nerv qovuzlog‘i", russian: "Тройничная петля", english: "Trigeminal lemniscus" },
 
   // 11-mavzu: VII, IX va X juft bosh miya nervlari
   { id: "s3_t11_1", semester: 3, topicOrder: 11, latin: "Nervus facialis [VII]", uzbek: "VII juft: Yuz nervi (mimika mushaklari)", russian: "VII пара: Лицевой нерв", english: "Cranial Nerve VII: Facial nerve" },

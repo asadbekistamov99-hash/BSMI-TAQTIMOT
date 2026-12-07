@@ -1,3 +1,5 @@
+import { TRIGEMINAL_PDF_CONTROL_QUESTIONS } from './trigeminalNervePdfContent';
+
 export interface TheoryQuestion {
   id: string;
   topicOrder?: number;
@@ -278,6 +280,12 @@ export function getTheoryQuestionsForTopic(topic: {
   const sem = topic.semester || 1;
   const topicTitleStr = typeof topic.title === 'object' ? (topic.title?.uz || '') : (topic.title || '');
   const titleLower = topicTitleStr.toLowerCase();
+
+  // Teacher-provided PDF is authoritative for this lesson's 12 control
+  // questions; do not pad it with the generic 30-question generator.
+  if (sem === 3 && ord === 10) {
+    return TRIGEMINAL_PDF_CONTROL_QUESTIONS as TheoryQuestion[];
+  }
 
   let finalQuestions: TheoryQuestion[] = [];
 

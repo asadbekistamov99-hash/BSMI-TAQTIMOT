@@ -2,6 +2,7 @@ import { Quiz } from '../types';
 import { SEMESTER_1_QUIZZES } from './quizDataSemester1';
 import { SEMESTER_2_QUIZZES } from './quizDataSemester2';
 import { SEMESTER_3_QUIZZES } from './quizDataSemester3';
+import { TRIGEMINAL_PDF_QUIZ } from './trigeminalNervePdfContent';
 
 export interface CuratedTopicQuiz {
   topicOrder: number; // 1 to 26, or 101 to 113
@@ -917,6 +918,19 @@ export function getCuratedQuizzesForTopic(topic: any): Quiz[] {
   const sem = Number(topic.semester) || 1;
   const order = Number(topic.order) || 0;
   const title = (typeof topic.title === 'string' ? topic.title : (topic.title?.uz || topic.title?.en || topic.title?.ru || '')).toLowerCase();
+
+  // The 5th cranial-nerve lesson uses the teacher-provided PDF test bank,
+  // replacing the generic 30-question bank for this topic only.
+  if (sem === 3 && order === 10) {
+    return TRIGEMINAL_PDF_QUIZ.map((q, idx) => ({
+      id: `pdf_s3_t10_quiz_${idx + 1}`,
+      topicId: topic.id || 'sem_3_top_10',
+      question: q.question,
+      options: q.options,
+      correctAnswerIndex: q.correctAnswerIndex,
+      explanation: q.explanation
+    }));
+  }
 
   let found: CuratedTopicQuiz | undefined;
 

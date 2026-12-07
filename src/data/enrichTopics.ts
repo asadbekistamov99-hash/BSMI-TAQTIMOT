@@ -1,4 +1,5 @@
 import type {Topic, TopicReference} from '../types';
+import { TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from './trigeminalNervePdfContent';
 
 const CORE_REFERENCES: TopicReference[] = [
   {id: 'moore-clinical-anatomy', title: 'Clinically Oriented Anatomy', authors: 'Keith L. Moore, Arthur F. Dalley, Anne M. R. Agur', year: '2023', type: 'textbook'},
@@ -91,14 +92,18 @@ export function enrichTopics(topics: Topic[]): Topic[] {
       '> Klinik xulosalar tashxis o‘rnini bosmaydi. Muhim ma’lumotlarni kafedra darsligi va tasdiqlangan anatomiya atlaslari bilan solishtiring.',
     ].join('\n');
 
-    const theory = topic.theory?.uz || '';
+    const theory = topic.id === 'sem_3_top_10'
+      ? TRIGEMINAL_PDF_THEORY
+      : topic.theory?.uz || '';
     return {
       ...topic,
       theory: {
         ...topic.theory,
-        uz: theory.includes(marker) ? theory : `${theory}${addition}`,
+        uz: topic.id === 'sem_3_top_10'
+          ? theory
+          : theory.includes(marker) ? theory : `${theory}${addition}`,
       },
-      references: [...CORE_REFERENCES, ...(topic.references || [])].filter((ref, index, list) => list.findIndex((item) => item.id === ref.id) === index),
+      references: [...CORE_REFERENCES, ...(topic.id === 'sem_3_top_10' ? TRIGEMINAL_PDF_REFERENCES : []), ...(topic.references || [])].filter((ref, index, list) => list.findIndex((item) => item.id === ref.id) === index),
     };
   });
 }

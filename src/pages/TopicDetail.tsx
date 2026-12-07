@@ -765,7 +765,10 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
       try {
         let topicData: Topic | null = null;
         try {
-          const docRef = doc(db, 'topics', id);
+          // Legacy links used sem3_topic_10; all writes and reads now use the
+          // canonical sem_3_top_10 ID so admin edits appear in the public view.
+          const canonicalId = id.replace(/^sem([123])_topic_(\d+)$/, 'sem_$1_top_$2');
+          const docRef = doc(db, 'topics', canonicalId);
           const snapshot = await getDoc(docRef);
           if (snapshot.exists()) {
             topicData = { id: snapshot.id, ...snapshot.data() } as Topic;

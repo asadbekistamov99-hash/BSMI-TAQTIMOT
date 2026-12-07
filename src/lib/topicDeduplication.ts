@@ -120,9 +120,11 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
   for (const t of topicsList) {
     const rawT = t.title;
     if (typeof rawT === 'object' && rawT !== null) {
-      if (rawT.uz && (!titleUz || rawT.uz.length > titleUz.length)) titleUz = rawT.uz;
-      if (rawT.ru && (!titleRu || rawT.ru.length > titleRu.length)) titleRu = rawT.ru;
-      if (rawT.en && (!titleEn || rawT.en.length > titleEn.length)) titleEn = rawT.en;
+      // Canonical detailed curriculum titles win over legacy numbered aliases;
+      // after an admin edits the canonical document, that saved title remains.
+      if (!sem3Detailed && rawT.uz && (!titleUz || rawT.uz.length > titleUz.length)) titleUz = rawT.uz;
+      if (!sem3Detailed && rawT.ru && (!titleRu || rawT.ru.length > titleRu.length)) titleRu = rawT.ru;
+      if (!sem3Detailed && rawT.en && (!titleEn || rawT.en.length > titleEn.length)) titleEn = rawT.en;
     } else if (typeof rawT === 'string' && rawT.trim()) {
       if (!titleUz) titleUz = rawT.trim();
     }
@@ -223,6 +225,28 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
     }
   }
 
+  // Preserve editable glossary and bibliography data while merging legacy
+  // copies. The old merger only returned latinTerms, which made the admin
+  // editor appear to lose terms/references from duplicate documents.
+  const termsByKey = new Map<string, any>();
+  const referencesByKey = new Map<string, any>();
+  for (const t of topicsList) {
+    if (Array.isArray(t.terms)) {
+      t.terms.forEach((term: any) => {
+        if (!term) return;
+        const key = String(term.id || term.latin || term.uzbek || '').trim().toLowerCase();
+        if (key && !termsByKey.has(key)) termsByKey.set(key, term);
+      });
+    }
+    if (Array.isArray(t.references)) {
+      t.references.forEach((reference: any) => {
+        if (!reference) return;
+        const key = String(reference.id || reference.title || '').trim().toLowerCase();
+        if (key && !referencesByKey.has(key)) referencesByKey.set(key, reference);
+      });
+    }
+  }
+
   // 5. Image URL
   let image = sem3Detailed?.image || "https://images.unsplash.com/photo-1559757175-5700dde675bc?q=80&w=2670&auto=format&fit=crop";
   for (const t of topicsList) {
@@ -275,6 +299,8 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
       en: theoryEn || theoryUz
     },
     latinTerms: Array.from(latinTermsSet),
+    terms: Array.from(termsByKey.values()),
+    references: Array.from(referencesByKey.values()),
     videos: {
       uz: Array.from(uzVideos),
       ru: Array.from(ruVideos),

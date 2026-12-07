@@ -1906,9 +1906,9 @@ $$\mathbf{LR_6 \; SO_4 \; AO_3}$$
     defaultModelId: "cranial-nerve-nuclei",
     terms: SEMESTER_3_GLOSSARY_TERMS.filter(t => t.topicOrder === 10),
     title: {
-      uz: "10-Mavzu: V juft bosh miya nervi. Uch shoxli nerv yo‘nalishi bo‘yicha parasimpatik tugunlar",
-      ru: "Тема 10: V пара черепных нервов (Тройничный нерв). Парасимпатические узлы по ходу тройничного нерва",
-      en: "Topic 10: Cranial Nerve V (Trigeminal Nerve) and Associated Parasympathetic Ganglia"
+      uz: "5-juft bosh miya nervi: n. trigeminus (uch shoxli nerv) va uning yo‘nalishidagi tugunlar",
+      ru: "V пара черепных нервов: тройничный нерв и связанные с ним узлы",
+      en: "Cranial Nerve V: Trigeminal nerve and associated ganglia"
     },
     theory: {
       uz: `## ⚡ V Juft Bosh Miya Nervi — Uch Shoxli Nerv (*Nervus Trigeminus*) va Vegetativ Tugunlar

@@ -2393,6 +2393,7 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
   const [topics, setTopics] = useState<any[]>([]);
   const [editing, setEditing] = useState<any>(null);
   const [lang, setLang] = useState<'uz' | 'en' | 'ru' | 'hi' | 'ar'>('uz');
+  const deduplicationChecked = useRef(false);
 
   useEffect(() => {
     fetchTopics();
@@ -2402,10 +2403,23 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
     try {
       const snapshot = await getDocs(query(collection(db, 'topics'), orderBy('order', 'asc')));
       const allTopics = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-      setTopics(allTopics.filter((t: any) => {
+      const validTopics = allTopics.filter((t: any) => {
         const title = typeof t.title === 'object' ? (t.title?.uz || t.title?.en) : t.title;
         return title && title.trim().length > 3 && t.semester > 0 && t.semester < 10;
-      }));
+      });
+
+      // Theory editor must use the same canonical topic list as the main manager.
+      // This prevents aliases such as sem3_topic_10 and random legacy IDs from
+      // appearing as separate copies of the same lesson.
+      const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(validTopics);
+      setTopics(mergedTopics);
+
+      // Clean legacy duplicates once per admin-session, preserving the merged,
+      // richest document under the canonical topic ID.
+      if (!deduplicationChecked.current && duplicatesToDelete.length > 0 && auth.currentUser) {
+        deduplicationChecked.current = true;
+        await cleanupFirestoreDuplicateTopics(db);
+      }
     } catch (error) {
       console.error(error);
       handleFirestoreError(error, OperationType.LIST, 'topics');
