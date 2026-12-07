@@ -1,6 +1,7 @@
 import { collection, doc, getDocs, writeBatch, updateDoc, deleteDoc, Firestore } from 'firebase/firestore';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
 import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
+import { TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from '../data/trigeminalNervePdfContent';
 
 export interface MergedTopic {
   id: string;
@@ -182,6 +183,15 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
     theoryUz = sem3Detailed.theory.uz;
   }
 
+  // The PDF supplied for semester 3's fifth cranial nerve is the authoritative
+  // source. Legacy Firestore copies can be longer but are not the requested
+  // lesson, so never let them replace the PDF content during a merge.
+  if (semester === 3 && order === 10) {
+    theoryUz = TRIGEMINAL_PDF_THEORY;
+    theoryRu = TRIGEMINAL_PDF_THEORY;
+    theoryEn = TRIGEMINAL_PDF_THEORY;
+  }
+
   // 3. Merge Latin Terms (deduplicate while preserving full formatted terms)
   const latinTermsSet = new Set<string>();
   if (sem3Detailed?.latinTerms) {
@@ -300,7 +310,10 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
     },
     latinTerms: Array.from(latinTermsSet),
     terms: Array.from(termsByKey.values()),
-    references: Array.from(referencesByKey.values()),
+    references: semester === 3 && order === 10
+      ? [...TRIGEMINAL_PDF_REFERENCES, ...Array.from(referencesByKey.values())]
+          .filter((ref, index, list) => list.findIndex(item => item.id === ref.id) === index)
+      : Array.from(referencesByKey.values()),
     videos: {
       uz: Array.from(uzVideos),
       ru: Array.from(ruVideos),
