@@ -268,7 +268,7 @@ function ConnectionStatus() {
       let storageStatus = 'checking';
       if (isSup && supabase) {
         try {
-          // List buckets first or check standard buckets (videos, presentations, atlas_models)
+          // List buckets first or check standard buckets (videos, taqdimotlar, atlas_models)
           const { data: buckets, error: bError } = await supabase.storage.listBuckets();
           if (!bError && buckets && buckets.length > 0) {
             storageStatus = 'connected';
@@ -276,8 +276,8 @@ function ConnectionStatus() {
             const { data, error } = await supabase.storage.from('videos').list('', { limit: 1 });
             if (error) {
               if (error.message.includes('not found') || error.message.includes('does not exist')) {
-                // Try fallback to presentations
-                const { error: pError } = await supabase.storage.from('presentations').list('', { limit: 1 });
+                // Try the configured presentations bucket
+                const { error: pError } = await supabase.storage.from('taqdimotlar').list('', { limit: 1 });
                 if (!pError) {
                   storageStatus = 'connected';
                 } else {

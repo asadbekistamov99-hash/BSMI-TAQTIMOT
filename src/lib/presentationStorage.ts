@@ -1,4 +1,5 @@
 export const MAX_PRESENTATION_BYTES = 25 * 1024 * 1024;
+export const PRESENTATION_BUCKET = 'taqdimotlar';
 
 export function validatePresentation(file: { name: string; size: number }): 'pdf' | 'pptx' {
   const extension = file.name.split('.').pop()?.toLowerCase();
@@ -62,7 +63,7 @@ export async function uploadWithFallbacks<T>(
 export function storageUploadError(status: number, body: string): Error {
   let message = '';
   try { const parsed = JSON.parse(body); message = String(parsed.message || parsed.error || ''); } catch {}
-  if (/bucket.*not found/i.test(message)) return new Error('Supabase Storage’da presentations bucket’i topilmadi.');
+  if (/bucket.*not found/i.test(message)) return new Error(`Supabase Storage’da ${PRESENTATION_BUCKET} bucket’i topilmadi.`);
   if (status === 401 || status === 403 || /row.level|unauthorized|permission/i.test(message)) {
     return new Error('Supabase Storage yozishga ruxsat bermadi. Bucket siyosati va Supabase sessiyasini tekshiring. Firebase login Supabase sessiyasi o‘rnini bosmaydi.');
   }
@@ -99,7 +100,7 @@ export function uploadToSupabasePresentation(
         xhr.abort();
       }, 20000);
     };
-    xhr.open('POST', `${baseUrl}/storage/v1/object/${objectPath}`, true);
+    xhr.open('POST', `${baseUrl}/storage/v1/object/${PRESENTATION_BUCKET}/${objectPath.replace(/^presentations\//, '')}`, true);
     xhr.setRequestHeader('apikey', config.key);
     xhr.setRequestHeader('Authorization', `Bearer ${config.token}`);
     xhr.setRequestHeader('Content-Type', fileType === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -115,7 +116,8 @@ export function uploadToSupabasePresentation(
       if (xhr.status < 200 || xhr.status >= 300) { fail(storageUploadError(xhr.status, xhr.responseText)); return; }
       cleanup();
       onProgress?.(100);
-      resolve({ url: `${baseUrl}/storage/v1/object/public/${objectPath}`, fileName: file.name, fileType, fileSize: file.size });
+      const publicPath = objectPath.replace(/^presentations\//, '');
+      resolve({ url: `${baseUrl}/storage/v1/object/public/${PRESENTATION_BUCKET}/${publicPath}`, fileName: file.name, fileType, fileSize: file.size });
     };
     xhr.onerror = () => fail(new Error(`Supabase manziliga (${host}) ulanib bo‘lmadi. VITE_SUPABASE_URL to‘g‘riligini, loyiha faol (pause qilinmagan) ekanini, DNS va internet aloqasini tekshiring.`));
     xhr.ontimeout = () => fail(new Error('Supabase yuklash vaqti tugadi. Qayta urinib ko‘ring.'));

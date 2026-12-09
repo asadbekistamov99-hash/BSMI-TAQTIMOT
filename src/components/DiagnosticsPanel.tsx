@@ -342,13 +342,13 @@ export default function DiagnosticsPanel() {
         const latency = Math.round(performance.now() - startStorage);
         if (bError) {
           // Check specific presentations bucket directly
-          const { error: pErr } = await supabase.storage.from('presentations').list('', { limit: 1 });
+          const { error: pErr } = await supabase.storage.from('taqdimotlar').list('', { limit: 1 });
           if (!pErr) {
             setSupabaseStorageStatus({
               id: 'supabase_storage',
               name: 'Supabase Storage Buckets',
               status: 'healthy',
-              message: "'presentations' bucketi faol va ochiq",
+              message: "'taqdimotlar' bucketi faol va ochiq",
               details: `PPTX/PDF yuklashga tayyor (${latency}ms)`,
               latencyMs: latency
             });
@@ -364,14 +364,14 @@ export default function DiagnosticsPanel() {
           }
         } else {
           const bucketNames = (buckets || []).map(b => b.name);
-          const hasPresentations = bucketNames.includes('presentations');
+          const hasPresentations = bucketNames.includes('taqdimotlar');
           setSupabaseStorageStatus({
             id: 'supabase_storage',
             name: 'Supabase Storage Buckets',
             status: hasPresentations ? 'healthy' : 'warning',
             message: hasPresentations 
-              ? `'presentations' bucketi topildi (${bucketNames.length} ta bucket mavjud)` 
-              : `Mavjud bucketlar: ${bucketNames.join(', ') || 'yo‘q'}. 'presentations' bucketi kerak.`,
+              ? `'taqdimotlar' bucketi topildi (${bucketNames.length} ta bucket mavjud)` 
+              : `Mavjud bucketlar: ${bucketNames.join(', ') || 'yo‘q'}. 'taqdimotlar' bucketi kerak.`,
             details: `Topilgan: [${bucketNames.join(', ')}] (${latency}ms)`,
             latencyMs: latency
           });
