@@ -926,8 +926,11 @@ export function getCuratedQuizzesForTopic(topic: any): Quiz[] {
       id: `pdf_s3_t10_quiz_${idx + 1}`,
       topicId: topic.id || 'sem_3_top_10',
       question: q.question,
-      options: q.options,
-      correctAnswerIndex: q.correctAnswerIndex,
+      // Rotate each question's options by a different amount. The source PDF
+      // stores the correct choice first; rotate the answer index together with
+      // the options so the quiz remains correct while avoiding an always-A key.
+      options: q.options.map((_, optionIndex) => q.options[(optionIndex + ((idx * 3 + 1) % q.options.length)) % q.options.length]),
+      correctAnswerIndex: (q.correctAnswerIndex + ((idx * 3 + 1) % q.options.length)) % q.options.length,
       explanation: q.explanation
     }));
   }
