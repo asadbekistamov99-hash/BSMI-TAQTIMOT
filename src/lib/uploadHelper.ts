@@ -99,7 +99,7 @@ export async function uploadPresentationFile(
   }
   const fileType: 'pptx' | 'pdf' = extension === 'pdf' ? 'pdf' : 'pptx';
   // Never send Cyrillic/special characters in the storage object key.
-  const safeExtension = extension === 'pdf' ? 'pdf' : 'pptx';
+  const safeExtension = extension === 'pdf' ? 'pdf' : extension === 'ppt' ? 'ppt' : 'pptx';
   const storageName = `${crypto.randomUUID()}.${safeExtension}`;
   let supabaseError: string | null = null;
 

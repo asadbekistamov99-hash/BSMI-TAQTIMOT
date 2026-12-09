@@ -123,6 +123,9 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
 
   // Check if it's an external embed like Google Drive / Docs
   const isGoogleDrive = fileUrl.includes('drive.google.com') || fileUrl.includes('docs.google.com');
+  // Legacy binary PowerPoint (.ppt) cannot be parsed by the PPTX HTML parser.
+  // Let Microsoft Office render it directly instead of leaving the loader open.
+  const isLegacyPowerPoint = /\.ppt(?:[?#]|$)/i.test(fileUrl);
 
   // Monitor stage size changes (fullscreen, window resize, etc.)
   useEffect(() => {
@@ -159,7 +162,7 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
     }
 
     // Google Drive embeds load in iframe
-    if (isGoogleDrive) {
+    if (isGoogleDrive || isLegacyPowerPoint) {
       setLoading(false);
       setError(null);
       return;
@@ -260,7 +263,7 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
         } catch {}
       }
     };
-  }, [fileUrl, fileType, isGoogleDrive]);
+  }, [fileUrl, fileType, isGoogleDrive, isLegacyPowerPoint]);
 
   // Render PDF page onto canvas with auto-fit scale
   useEffect(() => {
@@ -650,7 +653,7 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
   const effectivePptxScale = +(Math.max(0.3, autoFitPptxScale * scale)).toFixed(3);
 
   // If it's a Google Drive/Slides embed or alternative embed viewer
-  if (isGoogleDrive || useAlternativeEmbed) {
+  if (isGoogleDrive || isLegacyPowerPoint || useAlternativeEmbed) {
     const embedSrc = isGoogleDrive
       ? fileUrl
       : fileType === 'pptx'

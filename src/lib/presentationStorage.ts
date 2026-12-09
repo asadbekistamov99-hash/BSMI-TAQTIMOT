@@ -83,7 +83,8 @@ export function uploadToSupabasePresentation(
   if (!baseUrl.startsWith('https://') || !config.key || !config.token) throw new Error('Supabase URL yoki kaliti noto‘g‘ri sozlangan.');
   // Storage object keys must not depend on user-provided Unicode names.
   // Keep the original name only in Firestore metadata for display/download.
-  const safeExtension = file.name.split('.').pop()?.toLowerCase() === 'pdf' ? 'pdf' : 'pptx';
+  const sourceExtension = file.name.split('.').pop()?.toLowerCase();
+  const safeExtension = sourceExtension === 'pdf' ? 'pdf' : sourceExtension === 'ppt' ? 'ppt' : 'pptx';
   const filename = `${crypto.randomUUID()}.${safeExtension}`;
   const objectPath = `presentations/${encodeURIComponent(filename)}`;
   return new Promise((resolve, reject) => {
