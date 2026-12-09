@@ -582,7 +582,9 @@ export default function TopicLectureEditor({
                   src={
                     currentFile.fileUrl.includes('drive.google.com')
                       ? currentFile.fileUrl
-                      : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(currentFile.fileUrl)}`
+                      : /\\.ppt(?:[?#]|$)/i.test(currentFile.fileUrl)
+                        ? `https://docs.google.com/viewer?url=${encodeURIComponent(currentFile.fileUrl)}&embedded=true`
+                        : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(currentFile.fileUrl)}`
                   }
                   className="w-full h-full border-0"
                   title="PPTX Presentation Viewer"
