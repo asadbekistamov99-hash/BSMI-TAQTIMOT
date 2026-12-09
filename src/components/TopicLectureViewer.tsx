@@ -264,6 +264,7 @@ export default function TopicLectureViewer({
               src={embedSrc}
               className="w-full h-full min-h-[720px] border-0 bg-white"
               title={displayName}
+              loading="lazy"
               allowFullScreen
               sandbox="allow-scripts allow-same-origin allow-popups"
             />
