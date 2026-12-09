@@ -1,7 +1,7 @@
 import { collection, doc, getDocs, writeBatch, updateDoc, deleteDoc, Firestore } from 'firebase/firestore';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
 import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
-import { TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from '../data/trigeminalNervePdfContent';
+import { TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from '../data/trigeminalNervePdfContent';
 
 export interface MergedTopic {
   id: string;
@@ -187,9 +187,9 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
   // source. Legacy Firestore copies can be longer but are not the requested
   // lesson, so never let them replace the PDF content during a merge.
   if (semester === 3 && order === 10) {
-    theoryUz = TRIGEMINAL_PDF_THEORY;
-    theoryRu = TRIGEMINAL_PDF_THEORY;
-    theoryEn = TRIGEMINAL_PDF_THEORY;
+    theoryUz = TEACHER_PASTED_TRIGEMINAL_THEORY;
+    theoryRu = TEACHER_PASTED_TRIGEMINAL_THEORY;
+    theoryEn = TEACHER_PASTED_TRIGEMINAL_THEORY;
   }
 
   // 3. Merge Latin Terms (deduplicate while preserving full formatted terms)

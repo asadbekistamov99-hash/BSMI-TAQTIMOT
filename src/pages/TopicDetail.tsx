@@ -35,7 +35,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { parseDate } from '../lib/dateUtils';
 import { isDirectVideoUrl } from '../lib/uploadHelper';
 import SEO from '../components/SEO';
-import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from '../data/trigeminalNervePdfContent';
+import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from '../data/trigeminalNervePdfContent';
 
 // Rasm yuklanmasa (buzuq havola) brauzerning xunuk "broken image" belgisi o'rniga
 // tekis Box ikonkasiga qaytadi.
@@ -803,7 +803,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
             topicData = {
               ...topicData,
               title: SEMESTER_3_DETAILED_TOPICS[9].title,
-              theory: { uz: TRIGEMINAL_PDF_THEORY, ru: TRIGEMINAL_PDF_THEORY, en: TRIGEMINAL_PDF_THEORY },
+              theory: { uz: TEACHER_PASTED_TRIGEMINAL_THEORY, ru: TEACHER_PASTED_TRIGEMINAL_THEORY, en: TEACHER_PASTED_TRIGEMINAL_THEORY },
               references: TRIGEMINAL_PDF_REFERENCES
             };
           }

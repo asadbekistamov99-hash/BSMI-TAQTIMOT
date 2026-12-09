@@ -1,5 +1,5 @@
 import type {Topic, TopicReference} from '../types';
-import { TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from './trigeminalNervePdfContent';
+import { TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from './trigeminalNervePdfContent';
 
 const CORE_REFERENCES: TopicReference[] = [
   {id: 'moore-clinical-anatomy', title: 'Clinically Oriented Anatomy', authors: 'Keith L. Moore, Arthur F. Dalley, Anne M. R. Agur', year: '2023', type: 'textbook'},
@@ -93,7 +93,7 @@ export function enrichTopics(topics: Topic[]): Topic[] {
     ].join('\n');
 
     const theory = topic.id === 'sem_3_top_10'
-      ? TRIGEMINAL_PDF_THEORY
+      ? TEACHER_PASTED_TRIGEMINAL_THEORY
       : topic.theory?.uz || '';
     return {
       ...topic,

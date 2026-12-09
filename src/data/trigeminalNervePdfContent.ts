@@ -2,6 +2,266 @@ import type { TopicReference } from '../types';
 
 export const TRIGEMINAL_PDF_CONTENT_VERSION = 'teacher-pdf-v1';
 
+export const TEACHER_PASTED_TRIGEMINAL_THEORY = `
+ 5-juft bosh miya nervi (n. trigeminus)
+
+Reja:
+
+1. Umumiy tuzilishi va tarkibi
+
+2. Yadrolari
+
+3. Gasser (uch shoxli nerv) tuguni
+
+4. Birinchi shox: n. ophthalmicus (V1)
+
+5. Ikkinchi shox: n. maxillaris (V2)
+
+6. Uchinchi shox: n. mandibularis (V3)
+
+7. Tugunlar (ganglion ciliare, pterygopalatinum, oticum, submandibulare/sublinguale)
+
+8. Nazorat savollari
+
+9. Testlar
+
+10. Adabiyotlar
+
+2-nazariya
+
+2.1. Umumiy tuzilishi
+
+5-juft nerv (n. trigeminus) aralash nerv bo'lib, sezgi va harakat tolalaridan tashkil topgan. Sezgi tolalari yuz, og'iz bo'shlig'i, burun bo'shlig'i va miya qattiq pardasini; harakat tolalari chaynov mushaklarini innervatsiya qiladi. Nerv ko'prik (pons Varolii) yonidan chiqadi.
+
+Nerv tarkibi (24.doc): nerv yadrolari; sezgi va harakat tolalari; uch shoxli nerv tuguni; nerv stvoli; nerv uch shoxi (ko'z nervi, yuqori jag' nervi, pastki jag' nervi).
+
+2.2. Yadrolari
+
+Nervning 3 ta sezgi yadrosi va 1 ta harakat yadrosi bor (24.doc; Bahodirov, 318–325-betlar).
+
+Yadro
+
+Joylashuvi
+
+Vazifasi
+
+nucleus sensorius superior (Netter: nucleus pontinus)
+
+Ko'prikda
+
+Teginish va bosim sezgisi
+
+nucleus tractus spinalis (Netter: nucleus spinalis)
+
+Uzunchoq miya va orqa miya tomonida
+
+Og'riq va harorat sezgisi
+
+nucleus tractus mesencephalicus (Netter: nucleus mesencephalicus)
+
+O'rta miya (miya oyoqchalari)
+
+Proprioseptiv sezgi (chaynash mushaklari va jag' holati)
+
+nucleus motorius n. trigemini
+
+Ko'prik ichida
+
+Chaynov mushaklari harakati; radix motoria hosil qiladi
+
+
+Eslatma: Bahodirov darsligida sezgi yadrolari o'rta miya va uzunchoq miya bo'yicha, Netter atlasida esa nomlanishi boshqacha (nucleus pontinus, nucleus spinalis). Ikkala nomlanishni ham yodda tutish kerak (Netter, 116-rasm).
+
+2.3. Gasser (uch shoxli nerv) tuguni
+
+Tugun (ganglion trigeminale, ganglion semilunare Gasser) chakka suyagi piramidasining oldingi yuzasidagi impressio trigeminale chuqurchasida, cavum trigeminale ichida joylashadi. Tugun hujayralaridan ikki xil tola chiqadi: markazga yo'nalgan tolalar sezgi ildizini (radix sensoria) hosil qilib ko'prikka kiradi; periferik tolalar nerv stvolini hosil qilib, uch shoxga ajraladi. Harakat tolalari pastki jag' nerviga qo'shiladi (24.doc; Netter, 116-rasm).
+
+2.4. Birinchi shox: n. ophthalmicus (V1), sezgi nervi
+
+Ko'z yoriqining yuqori tirqishi (fissura orbitalis superior) orqali orbitaga kiradi va uch tarmoqqa bo'linadi (Rasula, 786-rasm va 788-rasm; Netter, 116-rasm).
+
+n. lacrimalis: orbitaning lateral devori bo'ylab; ko'z yosh bezi va yuqori qovoq terisi.
+
+n. frontalis: ikki tarmoqqa bo'linadi: n. supraorbitalis (incisura supraorbitalis orqali peshona terisi) va n. supratrochlearis (orbitaning ichki burchagi, yuqori qovoq).
+
+n. nasociliaris: orbitaning medial yuzasida; ko'z yosh xaltachasi va konyunktiva. Tarmoqlari: nn. ciliares longi (ko'z olmasi), nn. ethmoidales posteriores va anterior (panjara suyagi va peshona suyagi havo bo'shliqlari shilliq qavati), rami nasales interni va externi (burun ichki va tashqi terisi), n. infratrochlearis. Kiprik tuguni (ganglion ciliare) hosil qilishda ishtirok etadi.
+
+2.5. Ikkinchi shox: n. maxillaris (V2), sezgi nervi
+
+Yumaloq teshik (foramen rotundum) orqali kalla ichidan chiqib, kanot-tanglay chuqurchasiga (fossa pterygopalatina) o'tadi (Rasula, 790-rasm; Netter, 116-rasm).
+
+n. infraorbitalis: yuqori jag' nervining davomi. Fissura orbitalis inferior orqali orbitaga kiradi, sulcus infraorbitalis bo'ylab yo'nalib, foramen infraorbitale orqali yuz sohasida chiqadi. Orbitada nn. alveolares superiores ni beradi: orqa tarmoqlar (katta oziq tishlar, foramina alveolaria posteriora orqali), o'rta tarmoq (kichik oziq tishlar), oldingi tarmoq (kesuvchi va qoziq tishlar). Uchala tarmoq plexus dentalis superior ni hosil qiladi. Yuzda: rami palpebrales inferiores, rami nasales externi va interni, rami labiales superiores.
+
+n. zygomaticus: foramen zygomaticoorbitale orqali yonoq suyagiga kiradi. Ikki tarmoqqa bo'linadi: ramus zygomaticofacialis (foramen zygomaticofaciale orqali, yonoq va lunj terisi) va ramus zygomaticotemporalis (foramen zygomaticotemporale orqali, chakka va peshona terisi).
+
+nn. pterygopalatini: ganglion pterygopalatinum hosil qiladi. Tugundan rami orbitales (panjara katakchalari va asosiy suyak havo bo'shliqlari), rami nasales posteriores superiores (foramen sphenopalatinum orqali burun bo'shlig'i; medial tarmoqlar canalis incisivus orqali qattiq tanglayning oldingi qismiga boradi) va nn. palatini chiqadi. nn. palatini: n. palatinus major (foramen palatinum majus; qattiq tanglay va qoziq tishlar sohasi), n. palatinus minor (foramen palatinus minor; yumshoq tanglay).
+
+2.6. Uchinchi shox: n. mandibularis (V3), aralash nerv
+
+Uchinchi shox aralash nerv bo'lib, sezgi tolalari uch shoxli nerv tuguni, harakat tolalari harakat yadrosidan keladi. Oval teshik (foramen ovale) orqali kalla bo'shlig'idan chiqadi (Rasula, 791–793-rasm; Netter, 116-rasm).
+
+Sezgi tarmoqlari
+
+ramus meningeus: foramen spinosum orqali kalla ichiga qaytib kirib, qattiq miya pardasini innervatsiya qiladi.
+
+n. buccalis: lunj shilliq qavati va terisi.
+
+n. auriculotemporalis: bo'g'im (articulatio) sohasidan o'tib, quloq oldi so'lak bezi orqali chakka terisida tugaydi. Tarmoqlari: rami articulares, rami parotidei, nn. meatus acustici externi, nn. auriculares anteriores; ganglion oticum hosil qilishda ishtirok etadi.
+
+n. lingualis: til oldingi 2/3 qismi va tanasi sezgisi (rami linguales); bo'g'iz sohasi (rami isthmi faucium); ganglion sublinguale hosil qilishda ishtirok etadi.
+
+n. alveolaris inferior: canalis mandibularis ichida yo'nalib, foramen mentale orqali chiqadi. Tarmoqlari: rami dentales va rami gingivales (pastki jag' tishlari va milki), rami mentales (ien terisi), rami labiales inferiores (pastki lab), ramus incisivus (kesuvchi va qoziq tishlar).
+
+Harakat tarmoqlari (chaynov mushaklari)
+
+n. massetericus: incisura mandibulae orqali o'tib, m. masseter ni innervatsiya qiladi.
+
+nn. temporales profundi: m. temporalis ni innervatsiya qiladi.
+
+n. pterygoideus lateralis: lateral kanotsimon mushakni innervatsiya qiladi.
+
+n. pterygoideus medialis: medial kanotsimon mushakni innervatsiya qiladi; yumshoq tanglayni tarang qiluvchi mushakka ham tarmoq beradi.
+
+n. mylohyoideus: m. mylohyoideus va m. digastricus ning oldingi qorinchasini innervatsiya qiladi.
+
+n. musculi tensoris tympani va n. musculi tensoris veli palatini: quloq nog'orasi va yumshoq tanglayni tarang qiluvchi mushaklar (Netter, 116-rasm).
+
+Embriologik va funksional tasnif
+
+Rasula darsligida V, VII, IX va X juft nervlar visseral ravoq nervlari sifatida ko'rsatilgan. Ularning tugunlarida soxta unipolyar hujayralar joylashgan. 24.doc da I visseral ravoq (jag' ravog'i) V juft nerv bilan bog'liq deb ko'rsatilgan. Shu sababli V juft nerv jag' va yuz sohasining sezgisi hamda chaynash apparatini boshqaradi.
+
+Chiqish teshiklari
+
+Shox
+
+Kalla bo'shlig'idan chiqish teshigi
+
+Asosiy yo'nalishi
+
+V1 n. ophthalmicus
+
+Fissura orbitalis superior
+
+Orbita (ko'z kosasi)
+
+V2 n. maxillaris
+
+Foramen rotundum
+
+Kanot-tanglay chuqurchasi, keyin orbita va yuz
+
+V3 n. mandibularis
+
+Foramen ovale
+
+Pastki jag' sohasi, chaynov mushaklari, til, quloq oldi
+
+Qo'shimcha: ramus meningeus (V3)
+
+Foramen spinosum
+
+Kalla ichiga qaytib kirib, qattiq pardani innervatsiya qiladi
+
+
+2.7. Nerv tarmoqlari bo'yicha tugunlar
+
+Tugun
+
+Bog'liq shox
+
+Sezgi tolalari
+
+Parasimpatik tolalari
+
+Simpatik tolalari
+
+Vazifasi
+
+Kiprik (ganglion ciliare)
+
+V1
+
+n. nasociliaris
+
+n. oculomotorius (III) dan
+
+a. ophthalmica devori bo'ylab tarmoqlar
+
+m. sphincter pupillae va m. ciliaris; simpatik tolalar qon tomirlari va qorachiqni kengaytiruvchi mushaklar
+
+Kanot-tanglay (ganglion pterygopalatinum)
+
+V2
+
+nn. pterygopalatini (V2 dan)
+
+n. petrosus major (VII tarkibidagi oraliq nerv) dan
+
+n. petrosus profundus (plexus caroticus internus) dan
+
+Ko'z yosh bezi; burun va tanglay shilliq qavati so'lak bezlari
+
+Quloq (ganglion oticum)
+
+V3
+
+pastki jag' nervi tolalari
+
+n. petrosus minor (IX tarkibidagi tarmoq) dan
+
+Miya pardalari arteriyasi devori tolalaridan
+
+Quloq oldi so'lak bezi (gl. parotidea)
+
+Til osti va jag' osti (ganglion sublinguale / submandibulare)
+
+V3
+
+n. lingualis dan
+
+chorda tympani (VII, ta'm tolalari) dan
+
+a. facialis devori chigalidan
+
+Til osti va jag' osti so'lak bezlari
+
+
+Manba: 24.doc (tugunlar bo'limi), Netter, 128-rasm (quloq tuguni va bog'lanishlari, 139-sahifa), Rasula, 786–794-rasmlar.
+
+2.8. Topografiya: Gasser tuguni va V1 ning joylashuvi
+
+Gasser tuguni cavum trigeminale ichida, chakka suyagi piramidasi oldingi yuzasida yotadi. Kalla ichida V1 nervi sinus cavernosus ning lateral devori qalinligida joylashadi: u n. oculomotorius dan lateralda, n. trochlearis dan esa pastroqda yotadi (12-juft PDF, 6-sahifa; Rasula, 776-rasm).
+
+2.9. Sezgi zonalari (qaysi shox qaysi sohani innervatsiya qiladi)
+
+Shox
+
+Sezgi beradigan sohalar
+
+V1 (ko'z nervi)
+
+Peshona, bosh terisi (tepagacha), ko'z atrofi, yuqori qovoq, ko'z yosh bezi, burun uchi va burun tashqi terisi, konyunktiva, burun bo'shlig'ining yuqori qismi
+
+V2 (yuqori jag' nervi)
+
+Yuqori lab, pastki qovoq, yonoq, lunj tomonidagi yuqori milk va yuqori tishlar, burun bo'shlig'i (o'rta va orqa qism), qattiq va yumshoq tanglay
+
+V3 (pastki jag' nervi)
+
+Pastki lab, ien, pastki tishlar va milk, til oldingi 2/3 qismi (sezgi), lunj shilliq qavati, tashqi eshitish yo'li, quloq pardasi, chakka terisi, chakka-pastki jag' bo'g'imi, qattiq miya pardasi
+
+
+2.10. Nerv tolalarining turlari
+
+Netter atlasining 116-rasmi (Tройничный nerv) tolalarni 5 turga ajratadi: harakat (efferent), sezgi (afferent), proprioseptiv, parasimpatik va simpatik tolalar. V juft nerv tarkibida harakat va sezgi tolalari bor. Parasimpatik va simpatik tolalar esa tugunlar orqali o'tadi (2.7-bo'lim va Netter, 128-rasm).
+
+2.11. O'tkazuv yo'llari va yadro bog'lanishlari
+
+Bahodirov darsligida V juft nerv bilan bog'liq quyidagi o'tkazuv yo'llari ko'rsatilgan: lemniscus trigeminalis (uch shoxli nerv qovuzlog'i) va tractus mesencephalicus nervi trigemini (uch shoxli nervning o'rta miya o'tkazuv yo'li). Shuningdek, nucleus mesencephalicus n. trigemini miya oyoqchalari ichida joylashadi (Bahodirov, 318–325-betlar).
+
+Yadrolar o'rtasidagi bog'lanish: sezgi yadrolari va harakat yadrosi ko'prik va uzunchoq miya bo'ylab joylashadi, shuning uchun bu nerv miya sopining bir necha qismida ishtirok etadi. Bu bog'lanishlar darslik sxemalarida (Bahodirov, 124-rasm) ko'rsatilgan.
+`;
+
 export const TRIGEMINAL_PDF_THEORY = `# 3-semestr: 5-juft bosh miya nervi
 
 ## Mavzu rejasi

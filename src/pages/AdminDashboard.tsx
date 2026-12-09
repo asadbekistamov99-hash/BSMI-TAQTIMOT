@@ -8,7 +8,7 @@ import { onAuthStateChanged, signOut, signInWithPopup } from 'firebase/auth';
 import { Topic, Quiz, AtlasEntry, UserPayment, Announcement, MidtermFile, Semester } from '../types';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
 import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
-import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TRIGEMINAL_PDF_THEORY } from '../data/trigeminalNervePdfContent';
+import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from '../data/trigeminalNervePdfContent';
 import { deduplicateAndMergeTopics, cleanupFirestoreDuplicateTopics } from '../lib/topicDeduplication';
 import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
 import bsmiLogo from '../assets/images/bsmi.webp';
@@ -2425,7 +2425,7 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
             ru: 'V пара черепных нервов: тройничный нерв и связанные с ним узлы',
             en: 'Cranial Nerve V: Trigeminal nerve and associated ganglia'
           },
-          theory: { uz: TRIGEMINAL_PDF_THEORY, ru: TRIGEMINAL_PDF_THEORY, en: TRIGEMINAL_PDF_THEORY },
+          theory: { uz: TEACHER_PASTED_TRIGEMINAL_THEORY, ru: TEACHER_PASTED_TRIGEMINAL_THEORY, en: TEACHER_PASTED_TRIGEMINAL_THEORY },
           references: TRIGEMINAL_PDF_REFERENCES,
           contentSourceVersion: TRIGEMINAL_PDF_CONTENT_VERSION,
           order: 10,
@@ -2434,7 +2434,7 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
         setTopics(prev => prev.map(t => t.id === 'sem_3_top_10' ? {
           ...t,
           title: { uz: '5-juft bosh miya nervi: n. trigeminus (uch shoxli nerv) va uning yo‘nalishidagi tugunlar' },
-          theory: { uz: TRIGEMINAL_PDF_THEORY },
+          theory: { uz: TEACHER_PASTED_TRIGEMINAL_THEORY },
           references: TRIGEMINAL_PDF_REFERENCES,
           contentSourceVersion: TRIGEMINAL_PDF_CONTENT_VERSION
         } : t));
