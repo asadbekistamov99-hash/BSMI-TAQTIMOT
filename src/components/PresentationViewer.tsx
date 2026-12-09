@@ -710,6 +710,7 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
             src={embedSrc}
             className="w-full h-full border-0"
             title={title}
+            loading="lazy"
             sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
           />
           {/* Subtle Watermark overlay to protect content */}
