@@ -90,10 +90,12 @@ export default function TopicLectureViewer({
     if (cleanUrl.startsWith('data:')) return cleanUrl;
     if (cleanUrl.includes('drive.google.com')) return cleanUrl;
 
-    if (isPdf) {
+    const isLegacyPowerPoint = /\\.ppt(?:[?#]|$)/i.test(`${cleanUrl} ${displayName}`);
+
+    if (isPdf || isLegacyPowerPoint) {
       return `https://docs.google.com/viewer?url=${encodeURIComponent(cleanUrl)}&embedded=true`;
     } else {
-      // PPTX: Microsoft Office Web Viewer or Google Docs viewer
+      // Modern PPTX: Microsoft Office Web Viewer
       return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(cleanUrl)}`;
     }
   };
