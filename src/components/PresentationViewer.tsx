@@ -656,9 +656,11 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
   if (isGoogleDrive || isLegacyPowerPoint || useAlternativeEmbed) {
     const embedSrc = isGoogleDrive
       ? fileUrl
-      : fileType === 'pptx'
-        ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`
-        : `https://docs.google.com/viewer?embedded=true&url=${encodeURIComponent(fileUrl)}`;
+      : isLegacyPowerPoint
+        ? `https://docs.google.com/viewer?embedded=true&url=${encodeURIComponent(fileUrl)}`
+        : fileType === 'pptx'
+          ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`
+          : `https://docs.google.com/viewer?embedded=true&url=${encodeURIComponent(fileUrl)}`;
 
     return (
       <div ref={rootRef} className="w-full h-full relative bg-slate-950 flex flex-col select-none">
