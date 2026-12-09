@@ -783,6 +783,19 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
           topicData = initialFallback;
         }
 
+        // Public topic links may still contain a legacy/random Firestore ID.
+        // Resolve the canonical semester/order document so admin edits and
+        // deletions are reflected on the public page immediately.
+        if (topicData) {
+          const canonicalId = `sem_${Number(topicData.semester)}_top_${Number(topicData.order || 1)}`;
+          if (canonicalId !== topicData.id) {
+            const canonicalSnapshot = await getDoc(doc(db, 'topics', canonicalId));
+            if (canonicalSnapshot.exists()) {
+              topicData = { id: canonicalSnapshot.id, ...canonicalSnapshot.data() } as Topic;
+            }
+          }
+        }
+
         // Detailed medical theory enrichment if retrieved record was brief or placeholder
         if (topicData) {
           const sem = topicData.semester;

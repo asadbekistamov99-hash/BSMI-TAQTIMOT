@@ -310,10 +310,9 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
     },
     latinTerms: Array.from(latinTermsSet),
     terms: Array.from(termsByKey.values()),
-    references: semester === 3 && order === 10
-      ? [...TRIGEMINAL_PDF_REFERENCES, ...Array.from(referencesByKey.values())]
-          .filter((ref, index, list) => list.findIndex(item => item.id === ref.id) === index)
-      : Array.from(referencesByKey.values()),
+    // References are taken from the canonical/admin document. Do not
+    // re-inject the PDF defaults here: an admin deletion must remain deleted.
+    references: Array.from(referencesByKey.values()),
     videos: {
       uz: Array.from(uzVideos),
       ru: Array.from(ruVideos),
