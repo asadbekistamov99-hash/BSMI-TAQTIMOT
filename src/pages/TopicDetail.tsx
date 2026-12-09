@@ -1195,7 +1195,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
             {/* Theory Card */}
             <div id="theory-card-top" className="bg-white p-5 sm:p-7 md:p-9 rounded-[32px] border border-brand-border shadow-xl shadow-slate-200/50">
               {/* TOP NAVIGATION BAR: 1, 2, 3, 4, 5 on the LEFT; 6, 7, 8 + PDF + Kengaytirish on the RIGHT */}
-              <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 mb-8 pb-5 border-b border-brand-border">
+              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 mb-8 pb-5 border-b border-brand-border">
                 {/* CHAP GURUH: 1, 2, 3, 4, 5 */}
                 <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl select-none">
                   {/* 1. Nazariy darslik */}
@@ -1292,7 +1292,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
                 </div>
 
                 {/* O'NG GURUH: 6, 7, 8 + PDF KONSPEKT + KENGAYTIRISH */}
-                <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl select-none self-start 2xl:self-auto">
+                <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl select-none self-start lg:self-auto">
                   {/* 6. Interaktiv testlar */}
                   <button
                     type="button"
