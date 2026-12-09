@@ -371,7 +371,23 @@ export const dbService = {
   async getTopics(semesterId?: number): Promise<any[]> {
     let rawTopics: any[] = [];
 
-    if (isAppwriteEnabled() && appwriteDb) {
+    // The admin panel writes topic content to Firestore. Read that source
+    // first so literature, presentations, videos and deletions are visible
+    // on the public panel immediately instead of being masked by stale
+    // Appwrite/Supabase copies.
+    try {
+      const firestoreQuery = semesterId
+        ? query(collection(db, 'topics'), where('semester', '==', semesterId))
+        : query(collection(db, 'topics'), orderBy('order', 'asc'));
+      const firestoreSnapshot = await getDocs(firestoreQuery);
+      if (firestoreSnapshot.docs.length > 0) {
+        rawTopics = firestoreSnapshot.docs.map(topicDoc => ({ id: topicDoc.id, ...topicDoc.data() }));
+      }
+    } catch (err) {
+      console.warn("Firestore getTopics failed, trying configured fallback:", err);
+    }
+
+    if (rawTopics.length === 0 && isAppwriteEnabled() && appwriteDb) {
       try {
         const queries = [Query.orderAsc('order'), Query.limit(100)];
         if (semesterId) {
@@ -442,6 +458,18 @@ export const dbService = {
   },
 
   async getTopicDetail(topicId: string): Promise<any> {
+    // Keep detail pages on the same source as the admin panel. This is
+    // especially important for fields edited independently: references,
+    // slides, videos and theory.
+    try {
+      const firestoreSnapshot = await getDoc(doc(db, 'topics', topicId));
+      if (firestoreSnapshot.exists()) {
+        return { id: firestoreSnapshot.id, ...firestoreSnapshot.data() };
+      }
+    } catch (err) {
+      console.warn("Firestore getTopicDetail failed, trying configured fallback:", err);
+    }
+
     if (isAppwriteEnabled() && appwriteDb) {
       try {
         const data = await appwriteDb.getDocument(appwriteDatabaseId, 'topics', topicId);
