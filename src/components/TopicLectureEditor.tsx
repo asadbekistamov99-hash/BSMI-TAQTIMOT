@@ -588,6 +588,7 @@ export default function TopicLectureEditor({
                   }
                   className="w-full h-full border-0"
                   title="PPTX Presentation Viewer"
+                  loading="lazy"
                 />
               )}
             </div>
