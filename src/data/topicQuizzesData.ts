@@ -926,11 +926,19 @@ export function getCuratedQuizzesForTopic(topic: any): Quiz[] {
       id: `pdf_s3_t10_quiz_${idx + 1}`,
       topicId: topic.id || 'sem_3_top_10',
       question: q.question,
-      // Rotate each question's options by a different amount. The source PDF
-      // stores the correct choice first; rotate the answer index together with
-      // the options so the quiz remains correct while avoiding an always-A key.
-      options: q.options.map((_, optionIndex) => q.options[(optionIndex + ((idx * 3 + 1) % q.options.length)) % q.options.length]),
-      correctAnswerIndex: (q.correctAnswerIndex + ((idx * 3 + 1) % q.options.length)) % q.options.length,
+      // Fisher–Yates shuffle: every question gets an independent random
+      // ordering, with the correct answer moved together with its option.
+      ...(() => {
+        const shuffled = q.options.map((option, originalIndex) => ({ option, originalIndex }));
+        for (let i = shuffled.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return {
+          options: shuffled.map(item => item.option),
+          correctAnswerIndex: shuffled.findIndex(item => item.originalIndex === q.correctAnswerIndex)
+        };
+      })(),
       explanation: q.explanation
     }));
   }
