@@ -810,16 +810,6 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
             };
           }
 
-          // Do not render a legacy V-nerve Firestore copy before the admin
-          // migration has run. Once migrated, admin edits are respected.
-          if (sem === 3 && ord === 10 && topicData.contentSourceVersion !== TRIGEMINAL_PDF_CONTENT_VERSION) {
-            topicData = {
-              ...topicData,
-              title: SEMESTER_3_DETAILED_TOPICS[9].title,
-              theory: { uz: TEACHER_PASTED_TRIGEMINAL_THEORY, ru: TEACHER_PASTED_TRIGEMINAL_THEORY, en: TEACHER_PASTED_TRIGEMINAL_THEORY },
-              references: TRIGEMINAL_PDF_REFERENCES
-            };
-          }
         }
         
         if (topicData) {
