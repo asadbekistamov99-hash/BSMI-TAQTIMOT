@@ -2,7 +2,8 @@ export const MAX_PRESENTATION_BYTES = 25 * 1024 * 1024;
 
 export function validatePresentation(file: { name: string; size: number }): 'pdf' | 'pptx' {
   const extension = file.name.split('.').pop()?.toLowerCase();
-  if (extension !== 'pdf' && extension !== 'pptx') throw new Error('Faqat PPTX yoki PDF fayl tanlang.');
+  // Legacy PowerPoint .ppt files are also supported by the Office viewer.
+  if (extension !== 'pdf' && extension !== 'pptx' && extension !== 'ppt') throw new Error('Faqat PPT, PPTX yoki PDF fayl tanlang.');
   if (file.size === 0) throw new Error('Tanlangan fayl bo‘sh.');
   if (file.size > MAX_PRESENTATION_BYTES) throw new Error('Fayl hajmi 25 MB dan oshmasligi kerak.');
   return extension;
@@ -79,7 +80,10 @@ export function uploadToSupabasePresentation(
   const baseUrl = config.url.replace(/\/$/, '');
   const host = baseUrl.replace(/^https?:\/\//, '');
   if (!baseUrl.startsWith('https://') || !config.key || !config.token) throw new Error('Supabase URL yoki kaliti noto‘g‘ri sozlangan.');
-  const filename = `${crypto.randomUUID()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  // Storage object keys must not depend on user-provided Unicode names.
+  // Keep the original name only in Firestore metadata for display/download.
+  const safeExtension = file.name.split('.').pop()?.toLowerCase() === 'pdf' ? 'pdf' : 'pptx';
+  const filename = `${crypto.randomUUID()}.${safeExtension}`;
   const objectPath = `presentations/${encodeURIComponent(filename)}`;
   return new Promise((resolve, reject) => {
     const xhr = makeRequest();

@@ -94,8 +94,13 @@ export async function uploadPresentationFile(
   onProgress?: (percent: number) => void
 ): Promise<UploadResult> {
   const extension = file.name.split('.').pop()?.toLowerCase();
+  if (extension !== 'pdf' && extension !== 'ppt' && extension !== 'pptx') {
+    throw new Error('Faqat PPT, PPTX yoki PDF fayl tanlang.');
+  }
   const fileType: 'pptx' | 'pdf' = extension === 'pdf' ? 'pdf' : 'pptx';
-  const sanitized = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  // Never send Cyrillic/special characters in the storage object key.
+  const safeExtension = extension === 'pdf' ? 'pdf' : 'pptx';
+  const storageName = `${crypto.randomUUID()}.${safeExtension}`;
   let supabaseError: string | null = null;
 
   // 1. Primary: Try Supabase Storage
@@ -119,7 +124,7 @@ export async function uploadPresentationFile(
 
   // 2. Secondary: Try Firebase Storage
   try {
-    const storageRef = ref(storage, `presentations/${Date.now()}_${sanitized}`);
+    const storageRef = ref(storage, `presentations/${storageName}`);
     const uploadTask = uploadBytesResumable(storageRef, file);
 
     const downloadUrl = await new Promise<string>((resolve, reject) => {
