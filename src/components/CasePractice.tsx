@@ -70,7 +70,7 @@ export function CasePractice({uid,submit}:{uid?:string;submit:Submit}) {
     </div>
     <div className={studyCard}>
     <h2 className={studyTitle+" flex items-center gap-2 mb-2"}><History className="text-brand-accent" size={20}/>Mashqlar tarixi</h2>
-    <small>{uid?'Oxirgi 20 natija shu brauzerda ko‘rsatiladi.':'Mehmon tarixi kabinetda varaq yopilguncha saqlanadi.'}</small>
+    <small>{uid?'Oxirgi 20 natija shu brauzerda ko‘rsatiladi.':'Mehmon natijalari faqat shu sahifada ko‘rinadi.'}</small>
     {!history.length && <p className="mt-2 text-sm text-brand-muted">Bu ro‘yxatda hali natijalar yo‘q.</p>}
     {history.map((r,i)=><p key={i} className="border-b py-3">{r.date} · {r.title} · <b>{r.score}%</b></p>)}
     </div>
