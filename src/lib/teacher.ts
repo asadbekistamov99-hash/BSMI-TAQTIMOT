@@ -26,9 +26,9 @@ export function summarize(rows: {uid:string;score:number;title:string}[]) {
 
 export function teacherLookup(input:string){
   const value=input.trim();
-  if(validTeacherCode(value)) return {kind:'uid' as const,value};
   if(value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
     return {kind:'email' as const,value:value.toLowerCase(),original:value};
+  if(validTeacherCode(value)) return {kind:'uid' as const,value};
   return null;
 }
 
