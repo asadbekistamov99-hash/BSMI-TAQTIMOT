@@ -1,9 +1,10 @@
+import {Link} from 'react-router-dom';
 import { useSettings, normalizeTelegram } from '../hooks/useSettings';
 import { useLanguage } from '../hooks/useLanguage';
 
 export default function Footer() {
   const { settings } = useSettings();
-  const { t, getLocalized } = useLanguage();
+  const { t, getLocalized, language } = useLanguage();
 
   const telegramBot = normalizeTelegram(settings.telegramBotUsername || '@Medai_support_bot');
   
@@ -40,6 +41,7 @@ export default function Footer() {
               <li><a href="/semester/2" className="hover:text-indigo-400 transition-colors">{t('footer.semester2')}</a></li>
               <li><a href="/semester/3" className="hover:text-indigo-400 transition-colors">{t('footer.semester3')}</a></li>
               <li><a href="/atlas" className="hover:text-indigo-400 transition-colors">{t('footer.3d_atlas')}</a></li>
+              <li><Link to="/cases" className="hover:text-indigo-400 transition-colors">{language==='ru'?'Клинические задачи':language==='en'?'Clinical practice':'Klinik mashq'}</Link></li>
             </ul>
           </div>
           <div>

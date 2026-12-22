@@ -1,4 +1,4 @@
-import { LogIn, Stethoscope, GraduationCap } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X, BookOpen, Microscope, LogOut, User as UserIcon, ChevronDown, Sparkles, Globe, Award, FileText, Trash2, Download, Wifi, WifiOff, RefreshCw, Box, Video, Trophy, Target, ShieldCheck, Layers } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -29,6 +29,12 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
   const [profTab, setProfTab] = useState<'topics' | 'quizzes' | 'badges' | 'goals'>('goals');
   const { settings } = useSettings();
   const { language, setLanguage, t } = useLanguage();
+  const cabinetLabel=language==='ru'?'Кабинет':language==='en'?'My account':'Talaba kabineti';
+  useEffect(()=>{
+    const openProfile=()=>setIsProfileOpen(true);
+    window.addEventListener('bsmi-open-profile',openProfile);
+    return ()=>window.removeEventListener('bsmi-open-profile',openProfile);
+  },[]);
   const navigate = useNavigate();
   const location = useLocation();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -859,8 +865,6 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               <span>SKELET MASHQI</span>
             </Link>
 
-            <Link to="/student" onClick={()=>setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/student'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><GraduationCap aria-hidden size={15}/>{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
-            <Link to="/cases" onClick={() => setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/cases'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><Stethoscope aria-hidden size={15}/>{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
             <Link 
               to="/ai-assistant" 
               className={`text-xs 2xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 2xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
@@ -909,10 +913,10 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
 
               {user ? (
                 <div className="flex items-center gap-2 xl:gap-3">
-                  <div 
-                    onClick={() => setIsProfileOpen(true)}
+                  <Link to="/student"
+                    onClick={() => setIsOpen(false)}
                     className="flex items-center gap-2 bg-brand-bg px-3 py-1.5 rounded-full border border-brand-border cursor-pointer hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all shadow-sm"
-                    title="Mening Profilim / O'quv statistika"
+                    title={cabinetLabel} aria-label={cabinetLabel+" · "+(user.displayName || user.email || "")}
                   >
                     {user.photoURL ? (
                       <img src={user.photoURL} alt={user.displayName} className="w-5 h-5 rounded-full" referrerPolicy="no-referrer" />
@@ -920,7 +924,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
                       <UserIcon className="w-4 h-4 text-brand-muted" />
                     )}
                     <span className="text-[11px] xl:text-xs font-black text-brand-primary uppercase truncate max-w-[80px] xl:max-w-[100px]">{user.displayName || 'User'}</span>
-                  </div>
+                  </Link>
                   <button onClick={handleGoogleLogout} aria-label="Chiqish" className="text-brand-muted hover:text-red-500 hover:bg-red-50 border border-slate-200 p-2 rounded-full transition-colors" title="Chiqish / Log out">
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -1095,8 +1099,6 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             <Target className="w-4 h-4 text-sky-600 shrink-0" />
             <span>Skelet mashqi</span>
           </Link>
-          <Link to="/student" onClick={()=>setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/student'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><GraduationCap aria-hidden size={15}/>{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
-            <Link to="/cases" onClick={() => setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/cases'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><Stethoscope aria-hidden size={15}/>{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
           <Link 
             to="/ai-assistant" 
             onClick={() => setIsOpen(false)} 
@@ -1126,10 +1128,10 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             {user ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <UserIcon className="w-5 h-5 text-brand-muted" />
-                    <span className="font-bold text-brand-primary">{user.displayName}</span>
-                  </div>
+                  <Link to="/student" title={cabinetLabel} onClick={()=>setIsOpen(false)} className="flex items-center min-w-0 gap-3">
+                    {user.photoURL ? <img src={user.photoURL} alt="" className="w-7 h-7 rounded-full" referrerPolicy="no-referrer"/> : <UserIcon className="w-5 h-5 text-brand-muted"/>}
+                    <span className="font-bold text-brand-primary truncate">{user.displayName || user.email || cabinetLabel}</span>
+                  </Link>
                   <button onClick={handleGoogleLogout} className="text-red-500 font-bold text-sm">{t('nav.logout')}</button>
                 </div>
                 <button

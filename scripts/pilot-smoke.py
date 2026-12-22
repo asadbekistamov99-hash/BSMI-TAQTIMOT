@@ -108,9 +108,9 @@ with sync_playwright() as pw:
             click('Natijani ko‘rish')
             page.get_by_text('Natija · 100%',exact=True).wait_for()
             assert page.evaluate('document.documentElement.scrollWidth') <= width
-            if width < 1280:
-                click('Menyuni ochish')
-            page.locator('a[href="/student"]:visible').first.click()
+            assert not page.locator('nav a[href="/cases"], nav a[href="/student"]').count()
+            page.locator('footer a[href="/cases"]').wait_for()
+            page.locator('section a[href="/student"]:visible').first.click()
             gate=page.locator('section').get_by_role('button',name='Google orqali kirish',exact=True)
             gate.first.wait_for()
             assert not page.get_by_role('searchbox',name='Test nomi').count()

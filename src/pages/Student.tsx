@@ -111,6 +111,7 @@ function Dashboard({user,uid}:{user:any;uid:string}) {
       <p>Test natijalari hisob bilan sinxronlanadi. Faol vaqt shu qurilmada hisoblanadi.</p>
       {uid && <p className="mt-1 font-bold">{active.length?'Ochiq semestrlar · '+active.join(', '):'Faol semestr obunasi yo‘q'}</p>}
     </StudyHeader>
+    <button className="font-bold text-brand-accent" onClick={()=>window.dispatchEvent(new Event('bsmi-open-profile'))}>Profil va statistika (PDF)</button>
     <HistorySync uid={uid}/>
     {error && <p role="alert" className="p-4 bg-amber-50">Saqlangan ma’lumotlarni to‘liq o‘qib bo‘lmadi. Brauzer xotirasini tekshiring.</p>}
     <div className="grid grid-cols-2 sm:inline-flex gap-1 rounded-2xl border border-brand-border bg-brand-card p-1">{[0,1,2,3].map(n=><button key={n} aria-pressed={filter===n} onClick={()=>{setFilter(n);setLimit(10)}}
