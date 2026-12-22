@@ -1,4 +1,4 @@
-import { LogIn } from 'lucide-react';
+import { LogIn, Stethoscope, GraduationCap } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X, BookOpen, Microscope, LogOut, User as UserIcon, ChevronDown, Sparkles, Globe, Award, FileText, Trash2, Download, Wifi, WifiOff, RefreshCw, Box, Video, Trophy, Target, ShieldCheck, Layers } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -859,8 +859,8 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               <span>SKELET MASHQI</span>
             </Link>
 
-            <Link to="/student" onClick={()=>setIsOpen(false)} className="px-3 py-2 text-sm text-teal-900 font-bold rounded-xl bg-teal-100">{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
-            <Link to="/cases" onClick={() => setIsOpen(false)} className="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800 whitespace-nowrap">{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
+            <Link to="/student" onClick={()=>setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/student'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><GraduationCap aria-hidden size={15}/>{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
+            <Link to="/cases" onClick={() => setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/cases'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><Stethoscope aria-hidden size={15}/>{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
             <Link 
               to="/ai-assistant" 
               className={`text-xs 2xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 2xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
@@ -1095,8 +1095,8 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             <Target className="w-4 h-4 text-sky-600 shrink-0" />
             <span>Skelet mashqi</span>
           </Link>
-          <Link to="/student" onClick={()=>setIsOpen(false)} className="px-3 py-2 text-sm text-teal-900 font-bold rounded-xl bg-teal-100">{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
-            <Link to="/cases" onClick={() => setIsOpen(false)} className="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800 whitespace-nowrap">{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
+          <Link to="/student" onClick={()=>setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/student'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><GraduationCap aria-hidden size={15}/>{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
+            <Link to="/cases" onClick={() => setIsOpen(false)} className={'inline-flex items-center gap-1.5 px-2 py-2 rounded-xl whitespace-nowrap font-bold text-xs uppercase transition-colors '+(location.pathname==='/cases'?'bg-brand-accent text-white':'text-brand-primary hover:text-brand-accent hover:bg-brand-bg')}><Stethoscope aria-hidden size={15}/>{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
           <Link 
             to="/ai-assistant" 
             onClick={() => setIsOpen(false)} 
@@ -1269,7 +1269,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               <X className="w-4 h-4" />
             </button>
 
-            <Link to="/student" onClick={()=>setIsProfileOpen(false)} className="inline-block m-5 text-teal-800 font-bold">Talaba kabineti →</Link>
+            <Link to="/student" onClick={()=>setIsProfileOpen(false)} className="inline-block m-5 text-brand-accent font-bold">Talaba kabineti →</Link>
             {/* Profile Header */}
             <div className="flex flex-col sm:flex-row items-center gap-5 border-b border-slate-100 pb-6 mb-6">
               <div className="w-16 h-16 rounded-full overflow-hidden bg-brand-bg border border-brand-border flex items-center justify-center">

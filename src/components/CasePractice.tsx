@@ -1,3 +1,5 @@
+import {Stethoscope,ClipboardList,History,ArrowRight} from 'lucide-react';
+import {StudyHeader,studyLayout,studyCard,studyTitle,studyAction} from './StudyHeader';
 import {recipient} from '../lib/teacher';
 import {reviewClues} from '../lib/caseTutor';
 import {useState} from 'react';
@@ -32,7 +34,7 @@ function ShareResult({uid,id,index,answers,mode,submit}:{submit:Submit;uid:strin
     {state!=='sent' && <label className="block mt-3">O‘qituvchi kodi (ixtiyoriy)
       <input disabled={state==='sending'} value={code} onChange={e=>setCode(e.target.value)} className="block w-full border p-3 rounded-xl"/>
     </label>}
-    {state==='sent'?<p role="status">Natija ulashildi.</p>:<button disabled={state==='sending'} onClick={send} className="my-2 font-bold text-teal-800">
+    {state==='sent'?<p role="status">Natija ulashildi.</p>:<button disabled={state==='sending'} onClick={send} className="my-2 font-bold text-brand-accent">
       {state==='sending'?'Tasdiq kutilmoqda…':code.trim()?'Admin va o‘qituvchi bilan ulashish':'Natijani admin bilan ulashish'}</button>}
     {state==='error' && <p role="alert">Ulashib bo‘lmadi. O‘qituvchi kodi, ulanish va hisobni tekshiring.</p>}
   </div>;
@@ -49,19 +51,29 @@ export function CasePractice({uid,submit}:{uid?:string;submit:Submit}) {
     setHistory(rows);
     if(uid) localStorage.setItem(key,JSON.stringify(rows));
   }
-  return <section lang="uz" className="mx-auto max-w-3xl px-4 py-8 text-slate-900">
-    <p className="text-xs font-bold tracking-widest text-teal-700">3-SEMESTR · {cases[index].topic}-MAVZU</p>
-    <h1 className="text-3xl font-black my-3">AI Case Simulator</h1>
-    <p className="text-sm text-slate-600">Klinik mashqlar faqat ta’lim uchun. Tashxis qo‘yilmaydi. O‘qituvchi tasdig‘i kutilmoqda.</p>
-    <div className="my-5 grid grid-cols-2 sm:grid-cols-3 gap-2">{cases.map((c,i)=>
-      <button key={i} disabled={i===index} onClick={()=>setParams({case:String(i)})}
-        className="rounded-xl border p-3 text-sm font-semibold disabled:bg-teal-800 disabled:text-white">{c.title}</button>)}</div>
-    <Session submit={submit} key={index} index={index} uid={uid} save={save}/>
-    <h2 className="font-bold mt-6">Mashqlar tarixi</h2>
+  return <section lang="uz" className={studyLayout}>
+    <StudyHeader icon={Stethoscope} eyebrow={'3-semestr · '+cases[index].topic+'-mavzu'} title="Klinik mashq"
+      actions={<Link className={studyAction} to="/student">Talaba kabineti <ArrowRight size={16}/></Link>}>
+      <p>AI Case Simulator · Klinik mashqlar faqat ta’lim uchun. Tashxis qo‘yilmaydi. O‘qituvchi tasdig‘i kutilmoqda.</p>
+    </StudyHeader>
+    <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <aside className="rounded-3xl bg-brand-card border border-brand-border shadow-sm p-4 min-w-0">
+        <h2 className={studyTitle+" flex items-center gap-2 px-1 py-2 mb-3"}><ClipboardList className="text-brand-accent" size={20}/>Vaziyatlar</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">{cases.map((c,i)=>
+          <button key={i} disabled={i===index} aria-current={i===index?'step':undefined} onClick={()=>setParams({case:String(i)})}
+            className="group rounded-xl border border-brand-border p-2 sm:p-3 text-left text-xs sm:text-sm leading-snug font-semibold flex gap-2 sm:gap-3 items-center enabled:hover:bg-brand-bg disabled:bg-brand-primary disabled:text-white">
+            <span aria-hidden className="hidden sm:grid place-items-center font-bold text-xs h-8 w-8 shrink-0 rounded-lg bg-brand-bg text-slate-600 group-disabled:bg-brand-accent group-disabled:text-white">{String(i+1).padStart(2,'0')}</span>
+            {c.title}
+          </button>)}</div>
+      </aside>
+      <Session submit={submit} key={index} index={index} uid={uid} save={save}/>
+    </div>
+    <div className={studyCard}>
+    <h2 className={studyTitle+" flex items-center gap-2 mb-2"}><History className="text-brand-accent" size={20}/>Mashqlar tarixi</h2>
     <small>{uid?'Oxirgi 20 natija shu brauzerda ko‘rsatiladi.':'Mehmon tarixi kabinetda varaq yopilguncha saqlanadi.'}</small>
-    {!history.length && <p className="mt-2">Bu ro‘yxatda hali natijalar yo‘q.</p>}
+    {!history.length && <p className="mt-2 text-sm text-brand-muted">Bu ro‘yxatda hali natijalar yo‘q.</p>}
     {history.map((r,i)=><p key={i} className="border-b py-3">{r.date} · {r.title} · <b>{r.score}%</b></p>)}
-    <Link className="inline-block mt-3 font-bold text-teal-800" to="/student">Talaba kabineti →</Link>
+    </div>
   </section>;
 }
 
@@ -94,16 +106,21 @@ function Session({index,uid,save,submit}:{submit:Submit;index:number;uid?:string
       setWarning(!ok);
     } catch {setWarning(true);}
   }
-  return <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm">
-    <p className="leading-relaxed border-l-4 border-teal-600 pl-4">{lesson.history}</p>
+  return <div className={studyCard}>
+    <div className="flex items-center gap-2 text-xs font-bold text-brand-accent tracking-widest uppercase">
+      <Stethoscope size={17}/> Vaziyat {String(index+1).padStart(2,'0')}
+    </div>
+    <h2 className="mt-2 mb-4 text-xl sm:text-2xl font-extrabold tracking-tight">{lesson.title}</h2>
+    <p className="leading-relaxed border-l-4 border-brand-accent bg-brand-bg/60 rounded-r-xl px-4 py-3">{lesson.history}</p>
     {step ? <div key={answers.length}>
       <h2 className="mt-6 mb-4 font-bold text-lg">{answers.length+1}/{lesson.steps.length} · {step.prompt}</h2>
-      {choice===undefined && <div className="flex mb-4 gap-2">{['Variantlar','Erkin javob'].map((label,i)=>
+      {choice===undefined && <div className="flex mb-4 gap-1 bg-brand-bg p-1 rounded-xl">{['Variantlar','Erkin javob'].map((label,i)=>
         <button key={i} aria-pressed={written===Boolean(i)} onClick={()=>setWritten(Boolean(i))}
-          className="border rounded-lg p-2 flex-1 font-semibold text-sm aria-pressed:bg-slate-900 aria-pressed:text-white">{label}</button>)}</div>}
+          className="rounded-lg py-2.5 flex-1 font-bold text-sm text-brand-muted aria-pressed:bg-brand-card aria-pressed:shadow-sm aria-pressed:text-brand-accent">{label}</button>)}</div>}
       {written && choice===undefined ? <CaseAnswer step={step} submit={setChoice} reason={answers.length===0?reason:undefined} onReason={setReason}/> :
       step.choices.map((label,i)=><button key={label} disabled={choice!==undefined} onClick={()=>setChoice(i)}
-        className={'mb-2 w-full text-left rounded-xl p-3 border '+(choice===undefined?'hover:bg-slate-50':step.correct===i?'bg-teal-50 border-teal-600':choice===i?'bg-rose-50 border-rose-500':'')}>{label}</button>)}
+        className={'mb-2 w-full flex gap-3 items-center text-left rounded-xl p-3 font-semibold border transition-colors '+(choice===undefined?'border-brand-border hover:bg-brand-bg hover:border-brand-primary':step.correct===i?'bg-emerald-50 border-emerald-600':choice===i?'bg-rose-50 border-rose-500':'border-brand-border text-brand-muted')}>
+          <span aria-hidden className="shrink-0 w-8 h-8 grid place-items-center bg-brand-bg rounded-lg text-sm font-bold text-brand-primary">{String.fromCharCode(65+i)}</span>{label}</button>)}
       {choice!==undefined && <div role="status" className="mt-4">
         <b>{choice===step.correct?'To‘g‘ri':'Xato'}. Javob — {step.choices[step.correct]}</b>
         <p className="my-3">{step.why}</p>
@@ -113,7 +130,7 @@ function Session({index,uid,save,submit}:{submit:Submit;index:number;uid?:string
             <p key={cue.label}>{cue.mentioned?'Tilga olindi':'Qayta ko‘rib chiqing'} — {cue.label}</p>)}
           <p className="mt-2">Bu yordamchi kalit iboralarni topadi. Izohning mantiqiy to‘g‘riligi ballga kiritilmaydi.</p>
         </div>}
-        <button className="rounded-xl bg-teal-800 text-white py-3 px-6" onClick={next}>
+        <button className={studyAction} onClick={next}>
           {answers.length+1===lesson.steps.length?'Natijani ko‘rish':'Davom etish'}</button>
       </div>}
     </div> : <>
@@ -125,7 +142,7 @@ function Session({index,uid,save,submit}:{submit:Submit;index:number;uid?:string
       {uid && <ShareResult submit={submit} uid={uid} id={id} index={index} answers={answers} mode={mode}/>}
     </>}
     <div className="text-sm text-slate-600 mt-6 border-t pt-4">
-      <Link to={'/topic/sem_3_top_'+lesson.topic} className="font-bold text-teal-800 underline">
+      <Link to={'/topic/sem_3_top_'+lesson.topic} className="font-bold text-brand-accent underline">
         {lesson.topic===6?'Yelka chigalining uzun va kalta tarmoqlari':'Uch shoxli nerv'} · {lesson.section} bo‘limi
       </Link>
       {lesson.topic===10 && <p className="mt-2">Dars bibliografiyasi — F. Bahodirov, «Odam anatomiyasi» (2005), 318–325-betlar. F. H. Netter, atlas, 116-rasm. Birlamchi nashrlar mustaqil tekshirilmagan.</p>}

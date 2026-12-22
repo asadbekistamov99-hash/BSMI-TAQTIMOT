@@ -50,9 +50,9 @@ export default function HistorySync({uid}:{uid:string}){
     },fail);
     return ()=>{live=false;clearTimeout(timer);stop()};
   },[uid,retry]);
-  return <div className="flex flex-wrap gap-3 items-center justify-between bg-white border rounded-2xl px-4 py-3">
+  return <div className="flex flex-wrap gap-3 items-center justify-between bg-brand-card border border-brand-border rounded-2xl px-4 py-3">
     <span role="status">{status}</span>
-    <button className="font-bold text-teal-800 p-2" onClick={()=>refresh(n=>n+1)}>Qayta tekshirish</button>
+    <button className="font-bold text-brand-accent p-2" onClick={()=>refresh(n=>n+1)}>Qayta tekshirish</button>
   </div>
 }
 
