@@ -24,7 +24,7 @@ export default function Teacher({uid}:{uid?:string}){
         <p>Hisob kodi · <code>{uid}</code></p>
         {status==='active'? 'Ushbu kodni guruhingizga bering.' :
          status==='loading'?'Huquqlar tekshirilmoqda…':
-         status==='denied'?'Ruxsat olish uchun hisob kodini adminga yuboring.':
+         status==='denied'?'O‘qituvchi huquqini administrator belgilaydi. Ariza talab qilinmaydi.':
          'Hisobni tekshirib bo‘lmadi. Ulanishni tekshiring.'}
       </section>}
     {uid && status==='active' && <CaseResults signedIn teacherId={uid}/>}

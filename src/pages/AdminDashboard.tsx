@@ -214,7 +214,7 @@ const getSafeAdminTitle = (title: any): string => {
   return String(title);
 };
 
-type Tab = 'case_results' | 'dashboard' | 'users' | 'payments' | 'topics' | 'presentations' | 'control_questions' | 'semesters' | 'content' | 'latin' | 'atlas' | 'models' | 'videos' | 'quizzes' | 'midterm' | 'ai' | 'languages' | 'notifications' | 'settings' | 'design' | 'logs' | 'backup' | 'analytics' | 'support' | 'help' | 'biometric_audit';
+type Tab = 'teachers' | 'case_results' | 'dashboard' | 'users' | 'payments' | 'topics' | 'presentations' | 'control_questions' | 'semesters' | 'content' | 'latin' | 'atlas' | 'models' | 'videos' | 'quizzes' | 'midterm' | 'ai' | 'languages' | 'notifications' | 'settings' | 'design' | 'logs' | 'backup' | 'analytics' | 'support' | 'help' | 'biometric_audit';
 
 function ConnectionStatus() {
   const [status, setStatus] = useState({ 
@@ -817,6 +817,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
 
   const sidebarItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+    { id: 'teachers', label: 'O‘qituvchilar', icon: <GraduationCap size={20} /> },
     { id: 'case_results', label: 'Klinik natijalar', icon: <BarChart3 size={20} /> },
     { id: 'analytics', label: 'Analitika (Statistika)', icon: <BarChart3 size={20} /> },
     { id: 'users', label: 'Foydalanuvchilar', icon: <UserIcon size={20} /> },
@@ -1126,7 +1127,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
               transition={{ duration: 0.3, ease: "easeOut" }}
             >
               {activeTab === 'dashboard' && <DashboardOverview setActiveTab={setActiveTab} authUser={authUser} lang={lang} setLang={setLang} />}
-              {activeTab === 'case_results' && <>{authUser && !authUser.isAnonymous && <TeacherAccess/>}<CaseResults key={authUser?.uid} signedIn={!!authUser && !authUser.isAnonymous} /></>}
+              {activeTab === 'teachers' && <TeacherAccess key={authUser?.uid}/>}
+              {activeTab === 'case_results' && <><button className="mb-4 font-bold text-brand-accent" onClick={()=>setActiveTab('teachers')}>O‘qituvchilarni boshqarish →</button><CaseResults key={authUser?.uid} signedIn={!!authUser && !authUser.isAnonymous} /></>}
               {activeTab === 'analytics' && <AnalyticsDashboard />}
               {activeTab === 'users' && <UserManager searchQuery={searchQuery} requestConfirm={requestConfirm} />}
               {activeTab === 'biometric_audit' && <BiometricAuditManager searchQuery={searchQuery} requestConfirm={requestConfirm} />}

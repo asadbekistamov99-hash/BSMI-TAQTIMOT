@@ -150,6 +150,9 @@ with sync_playwright() as pw:
                 page.wait_for_url('**/admin')
                 page.get_by_text("Google bilan bog'lash",exact=True).first.wait_for()
                 assert page.evaluate("async () => (await fetch('/api/admin/session')).status") == 200
+                click('O‘qituvchilar')
+                page.get_by_text('Administrator Google hisobini',exact=False).first.wait_for()
+                assert not page.get_by_role('button',name='Hisobni topish').count()
                 click('Klinik natijalar')
                 page.get_by_text('Natijalar uchun Firebase admin hisobi bilan kiring.',exact=True).wait_for()
                 page.goto(base + '/midterm')

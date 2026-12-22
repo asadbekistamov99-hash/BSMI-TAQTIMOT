@@ -1,11 +1,11 @@
 # 24–26-kunlar · O‘qituvchi kabineti va admin huquqlari
 
-**TESTING** — kod mahalliy muhitda. Ishlab turgan serverga hech narsa yuborilmadi. Haqiqiy talabalar ma’lumotlari ishlatilmadi.
+**TESTING** — haqiqiy talabalar ma’lumotlari ishlatilmadi. Firebase bilan jonli sinov alohida tekshiriladi.
 
 ## Foydalanish tartibi
 
-1. Firebase orqali kirgan o‘qituvchi talaba kabinetidan /teacher sahifasini ochadi va o‘z hisob kodini adminga beradi. Kod parol vazifasini bajarmaydi.
-2. Firebase admin huquqiga ega administrator paneldagi «Klinik natijalar» orqali kodni tekshirib ruxsat beradi yoki bekor qiladi. Faqat server admin paroli bilan kirish Firebase yozuv huquqini bermaydi.
+1. O‘qituvchi Google orqali saytga bir marta kiradi. Ariza yuborishi shart emas.
+2. Firebase admin hisobini ulagan administrator «O‘qituvchilar» bo‘limida profilning to‘liq emaili yoki UID orqali qidiradi. Email profil maydoni bo‘lgani sababli UID ni ishonchli ro‘yxat bilan solishtiring. «O‘qituvchi qilib belgilash» tugmasini bosib tasdiqlang. Shu bo‘limda ruxsatni bekor qilish ham mumkin. Bu amal admin vakolatlari yoki obunani o‘zgartirmaydi.
 3. Talaba klinik mashqni yakunlagach, ixtiyoriy ravishda o‘qituvchi kodini kiritadi va ulashishni tasdiqlaydi. Bo‘sh kod bilan natija faqat adminga yuboriladi. Erkin javob matni yuborilmaydi.
 4. O‘qituvchi o‘ziga ulashilgan so‘nggi 100 ta yozuv doirasida talaba UIDsi, mashq, vaqt, rejim va qayta hisoblangan ballni ko‘radi. Mavzu o‘rtachasi barcha urinishlardan hisoblanadi. Bu rasmiy baholash uchun mo‘ljallanmagan.
 

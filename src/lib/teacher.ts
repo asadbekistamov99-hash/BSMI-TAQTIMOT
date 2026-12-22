@@ -23,3 +23,20 @@ export function summarize(rows: {uid:string;score:number;title:string}[]) {
     title,count,mean:Math.round(sum/count)
   })).sort((a,b)=>a.mean-b.mean)};
 }
+
+export function teacherLookup(input:string){
+  const value=input.trim();
+  if(validTeacherCode(value)) return {kind:'uid' as const,value};
+  if(value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+    return {kind:'email' as const,value:value.toLowerCase(),original:value};
+  return null;
+}
+
+export function canUpdateTeacher(
+  expected:{uid:string;email:string;enabled:boolean},adminUid:string,
+  profile:{email?:unknown;isBlocked?:unknown}|undefined,enabled:boolean
+){
+  return validTeacherCode(expected.uid) && expected.uid!==adminUid && !!profile &&
+    (profile.email??'')===expected.email && expected.enabled===enabled &&
+    (enabled || profile.isBlocked===false);
+}
