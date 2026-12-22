@@ -163,8 +163,8 @@ with sync_playwright() as pw:
                     click('Keyingi' if index < 49 else 'Yakunlash')
                 assert page.locator('section details').count() == 50
                 page.get_by_role('link',name='Tarixni ko‘rish').click()
-                click('3-semestr')
-                page.get_by_text('3-semestr · Oraliq nazorat mashqi',exact=True).wait_for()
+                gate.first.wait_for()
+                assert not page.get_by_role('button',name='3-semestr',exact=True).count()
                 assert page.evaluate("async () => (await fetch('/api/admin/logout',{method:'POST'})).status") == 204
                 assert page.evaluate("async () => (await fetch('/api/admin/session')).status") == 401
             assert not errors, errors
