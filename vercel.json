@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "installCommand": "npm ci --legacy-peer-deps --include=dev --no-audit --no-fund",
+  "installCommand": "npm ci --include=dev --no-audit --no-fund",
   "buildCommand": "vite build && node scripts/build-vercel.mjs",
   "outputDirectory": "dist",
   "regions": [
