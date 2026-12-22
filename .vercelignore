@@ -1,0 +1,3 @@
+bun.lock
+pilot/
+scripts/package-pilot.mjs
