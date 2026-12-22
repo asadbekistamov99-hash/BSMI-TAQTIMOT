@@ -879,23 +879,9 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
       <div className="flex flex-col items-center justify-center min-h-screen bg-[#F4F7FE] p-6 sm:p-10 text-center">
         <ShieldAlert size={64} className="text-red-500 mb-6" />
         <h2 className="text-3xl font-black text-slate-800 uppercase tracking-tighter mb-4">Kirish ruxsat etilmagan</h2>
-        <p className="text-slate-500 font-bold mb-8 max-w-md">
-          {authUser 
-            ? `Sizning Google hisobingiz (${authUser.email}) administrator hisobi emas. Iltimos, asadbekistamov99@gmail.com orqali kiring yoki admin parolini kiriting.`
-            : 'Admin panelga kirish uchun administrator ruxsati talab qilinadi.'}
-        </p>
+        <p className="text-slate-500 font-bold mb-8">Admin sessiyasi tasdiqlanmadi. Qayta kiring.</p>
         <div className="flex flex-col sm:flex-row gap-4">
-          <button onClick={async () => {
-            try {
-              await signOut(auth);
-              await signInWithPopup(auth, googleProvider);
-            } catch (error) {
-              console.error("Auth error:", error);
-            }
-          }} className="px-8 py-4 bg-[#4285F4] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-2xl hover:bg-blue-600 transition-all flex items-center justify-center gap-3">
-            <Globe size={18} /> {authUser ? "Boshqa Google hisob bilan kirish" : "Google orqali kirish"}
-          </button>
-          <button onClick={() => window.location.href = '/admin/login'} className="px-8 py-4 bg-[#0E1624] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-2xl hover:bg-slate-800 transition-all">Parol orqali kirish</button>
+          <button onClick={() => window.location.href = '/admin/login'} className="px-8 py-4 bg-brand-primary text-white rounded-2xl font-bold">Google yoki parol orqali kirish</button>
           <button onClick={() => window.location.href = '/'} className="px-8 py-4 bg-slate-200 text-slate-700 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-300 transition-all">Bosh sahifa</button>
         </div>
       </div>

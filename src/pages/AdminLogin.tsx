@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import {checkAdminSession} from '../lib/adminSession';
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { ShieldAlert, Terminal, LogIn, Lock, User, KeyRound } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
-import { signInWithPopup, onAuthStateChanged, signOut } from 'firebase/auth';
+import { signInWithPopup } from 'firebase/auth';
 
 interface AdminLoginProps {
   onLogin: (token: string) => void;
@@ -15,66 +16,39 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
   const [loading, setLoading] = useState(false);
   const [loginMethod, setLoginMethod] = useState<'traditional' | 'google'>('traditional');
 
-  const handleTraditionalLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  async function login(method:'server'|'firebase') {
     setLoading(true);
-    setError("");
-
+    setError('');
     try {
-      // 1. First authenticate with server-side /api/admin/login endpoint
-      try {
-        const response = await fetch('/api/admin/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: username.trim(), password })
-        });
-        
-        const data = await response.json();
-        if (response.ok && data.success) {
-          onLogin('server');
-          return;
-        } else {
-          setError(data.message || "Noto‘g‘ri login yoki parol!");
-          return;
-        }
-      } catch (apiErr) {
-        console.warn("Backend admin login API offline or unreachable:", apiErr);
-      }
-
-      setError("Admin serveri bilan bog‘lanib bo‘lmadi. Keyinroq qayta urinib ko‘ring.");
-    } catch (err: any) {
-      console.error("Login error:", err);
-      setError("Tizimga kirishda kutilmagan xatolik yuz berdi.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const response = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: await result.user.getIdToken(true) })
+      const body=method==='firebase'
+        ? {idToken:await (await signInWithPopup(auth,googleProvider)).user.getIdToken(true)}
+        : {username:username.trim(),password};
+      const response=await fetch('/api/admin/login',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
       });
-      const data = await response.json();
-      if (response.ok && data.success === true) {
-        onLogin('firebase');
-      } else {
-        await signOut(auth);
-        setError(data.message || 'Google hisobi tasdiqlanmadi.');
+      const data=await response.json();
+      if(!response.ok || data?.success!==true) {
+        setError(data?.message || 'Admin hisobi tasdiqlanmadi.');
+        return;
       }
-    } catch (err: any) {
-      console.error("Google Auth error:", err);
-      setError("Tizimga ulanishda xatolik: " + err.message);
+      if(!await checkAdminSession()){
+        setError('Sessiya saqlanmadi. Brauzerda sayt cookie fayllariga ruxsat bering.');
+        return;
+      }
+      onLogin(method);
+    } catch(error:any) {
+      setError(error?.code==='auth/popup-blocked' ? 'Google oynasiga ruxsat bering.' :
+        error?.code==='auth/popup-closed-by-user' ? 'Google oynasi yopildi.' :
+        'Admin serveri yoki Google bilan bog‘lanib bo‘lmadi. Qayta urinib ko‘ring.');
     } finally {
       setLoading(false);
     }
-  };
+  }
+  function handleTraditionalLogin(e:React.FormEvent){
+    e.preventDefault();
+    return login('server');
+  }
+  const handleGoogleLogin=()=>login('firebase');
 
   return (
     <div className="min-h-screen bg-brand-primary flex items-center justify-center px-4 relative overflow-hidden">

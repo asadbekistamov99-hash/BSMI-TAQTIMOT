@@ -31,8 +31,12 @@ export async function verifyFirebaseAdmin(token: string, resolver: JWTVerifyGetK
   return payload;
 }
 
+declare const __BSMI_DEPLOYMENT_KEY__:string;
+
 export function installAdminAuth(app: Express) {
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const configured=process.env.ADMIN_SESSION_SECRET;
+  const secret=configured && configured.trim().length>=32 ? configured :
+    typeof __BSMI_DEPLOYMENT_KEY__==='string' ? __BSMI_DEPLOYMENT_KEY__ : undefined;
   const key = secret && secret.length >= 32 ? new TextEncoder().encode(secret) : null;
   const options = {httpOnly:true, sameSite:'strict' as const, path:'/', secure:process.env.NODE_ENV==='production'};
   const revoked = new Map<string,number>();
@@ -78,7 +82,11 @@ export function installAdminAuth(app: Express) {
   app.post('/api/admin/login', throttle, async(req,res)=>{
     const {username,password,idToken}=req.body ?? {};
     const {ADMIN_USERNAME,ADMIN_PASSWORD}=process.env;
-    if (!key || (!idToken && (!ADMIN_USERNAME || !ADMIN_PASSWORD))) {
+    if (idToken===undefined && (!ADMIN_USERNAME || !ADMIN_PASSWORD)) {
+      res.status(503).json({success:false,message:'Serverda admin login yoki paroli sozlanmagan. Google orqali kiring.'});
+      return;
+    }
+    if (!key) {
       res.status(503).json({success:false,message:'Admin sessiyasi sozlanmagan'});
       return;
     }

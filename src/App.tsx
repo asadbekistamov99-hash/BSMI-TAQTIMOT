@@ -1,3 +1,4 @@
+import {useRef} from 'react';
 import {uploadAttempt} from './components/HistorySync';
 import StudyClock from './components/StudyClock';
 import {studentId} from './lib/study';
@@ -55,7 +56,7 @@ function ShortcutHandler() {
       const target = e.target as HTMLInputElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         const val = target.value.toLowerCase().trim();
-        if (val === 'wingo') {
+        if (target.type!=='password' && !window.location.pathname.startsWith('/admin') && val === 'wingo') {
           target.value = '';
           target.blur();
           navigate('/admin/login');
@@ -72,6 +73,11 @@ function ShortcutHandler() {
   }, [navigate]);
 
   return null;
+}
+
+function StudentGate({enabled,children}:{enabled:boolean;children:React.ReactNode}) {
+  const {pathname}=useLocation();
+  return enabled && (pathname==='/admin/login' || pathname==='/admin') ? null : enabled ? children : null;
 }
 
 function LayoutWrapper({ children, isAdmin, user, handleAdminLogout }: any) {
@@ -113,6 +119,7 @@ function AtlasRedirect() {
 
 export default function App() {
   const { settings } = useSettings();
+  const loggingOut=useRef(false);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -164,14 +171,12 @@ export default function App() {
       }
 
       if (firebaseUser?.isAnonymous) {
-        setIsAdmin(false);
         setLoading(false);
         return;
       }
-      setIsAdmin(false);
-      if (sessionStorage.getItem('adminToken')) {
+      if (sessionStorage.getItem('adminToken') || window.location.pathname.startsWith('/admin')) {
         checkAdminSession()
-          .then(valid => { if (current() && valid && sessionStorage.getItem('adminToken')) setIsAdmin(true); })
+          .then(valid => { if (current() && valid && !loggingOut.current) setIsAdmin(true); })
           .catch(() => console.warn('Admin sessiyasini tekshirib bo‘lmadi'));
       }
 
@@ -244,11 +249,13 @@ export default function App() {
   }, []);
 
   const handleAdminLogin = (token: string) => {
+    loggingOut.current=false;
     sessionStorage.setItem('adminToken', token);
     setIsAdmin(true);
   };
 
   const handleAdminLogout = async () => {
+    loggingOut.current=true;
     try {
       setIsAdmin(false);
       const logout = fetch('/api/admin/logout', { method: 'POST' }).catch(() => null);
@@ -419,14 +426,14 @@ export default function App() {
         <StudyClock uid={studentId(user)} />
         <ActivityTracker user={user} />
         <DailyRevisionReminder user={user} />
-        {needsFaceVerification && (
+        <StudentGate enabled={needsFaceVerification}>
           <BiometricFaceGate 
             user={user} 
             onVerified={() => {
               setFaceIdVerified(true);
             }} 
           />
-        )}
+        </StudentGate>
         <LayoutWrapper isAdmin={isAdmin} user={user} handleAdminLogout={handleAdminLogout}>
           <ErrorBoundary>
             <Suspense fallback={<div className="min-h-[40vh] flex items-center justify-center text-slate-500">Yuklanmoqda...</div>}>

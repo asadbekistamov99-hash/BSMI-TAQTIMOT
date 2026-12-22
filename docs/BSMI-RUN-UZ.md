@@ -27,3 +27,11 @@ python scripts/content-backup.py lessons-check.zip --restore-to lessons-check-re
 ```
 
 Arxivga foydalanuvchilar, to‘lovlar, yuklangan fayllar, server kalitlari va bulutdagi baza kirmaydi. Haqiqiy xizmatni tiklash uchun provayder nusxalari alohida tekshirilishi kerak.
+
+## Vercel orqali admin kirishi
+
+Vercel funksiyasi kamida 32 belgili `ADMIN_SESSION_SECRET` sozlangan bo‘lsa, shu qiymatni ishlatadi. Aks holda har bir build uchun alohida 32 bayt tasodifiy kalit yaratiladi. U faqat yopiq server funksiyasida saqlanadi. `build/vercel.cjs` faylini tarqatmang. Bunday rejimda yangi versiyaga o‘tilganda qayta kirish kerak.
+
+Parol rejimi uchun Vercel Production muhitida `ADMIN_USERNAME` va `ADMIN_PASSWORD` zarur. Google rejimi bu ikki sozlamaga bog‘liq emas. Firebase tasdiqlagan admin hisobini tanlang. Brauzer sayt cookie fayllarini saqlashi kerak.
+
+Yopiq funksiyani lokal tekshirish uchun `node scripts/build-vercel.mjs`, so‘ng `node scripts/check-vercel-admin.mjs` ishlating. Tekshiruv vaqtinchalik hisob va imzolangan sinov tokenlaridan foydalanadi.
