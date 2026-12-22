@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Bell, 
@@ -29,8 +29,11 @@ export default function DailyRevisionReminder({ user }: DailyRevisionReminderPro
   const [history, setHistory] = useState<any[]>([]);
   const { language } = useLanguage();
   const navigate = useNavigate();
+  const {pathname}=useLocation();
+  const studying = /^\/(cases|midterm|quiz|models)(\/|$)/.test(pathname);
 
   useEffect(() => {
+    if (studying) return;
     // Check if dismissed today
     const todayStr = new Date().toISOString().split('T')[0];
     const dismissKey = `daily_revision_dismissed_${user?.uid || 'guest'}_${todayStr}`;
@@ -73,7 +76,7 @@ export default function DailyRevisionReminder({ user }: DailyRevisionReminderPro
     } catch (e) {
       console.warn('DailyRevisionReminder error:', e);
     }
-  }, [user, language]);
+  }, [user, language, studying]);
 
   const triggerNativeNotification = (topicTitle: string) => {
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
@@ -128,7 +131,7 @@ export default function DailyRevisionReminder({ user }: DailyRevisionReminderPro
     }
   };
 
-  if (!visible || !targetPage) {
+  if (studying || !visible || !targetPage) {
     return null;
   }
 

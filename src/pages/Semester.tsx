@@ -1,3 +1,4 @@
+import { semesters } from '../lib/entitlements';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
@@ -197,11 +198,10 @@ export default function Semester({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   const { settings } = useSettings();
   const { t, getLocalized, language } = useLanguage();
 
-  const isAdmin = isAdminProp ?? !!localStorage.getItem('adminToken');
+  const isAdmin = isAdminProp === true;
   const isDirectlyPaid = Boolean(
     isAdmin ||
-    user?.isAdmin ||
-    (user?.purchasedSemesters && (user.purchasedSemesters || []).map(Number).includes(semesterId))
+    (user?.purchasedSemesters && semesters(user).includes(semesterId))
   );
 
   // Synchronous state initialization from memory cache or rich fallback:
@@ -230,8 +230,7 @@ export default function Semester({ isAdmin: isAdminProp, user }: { isAdmin?: boo
     setMidtermFile(cached?.midtermFile || null);
     setIsPaid(Boolean(
       isAdmin ||
-      user?.isAdmin ||
-      (user?.purchasedSemesters && (user.purchasedSemesters || []).map(Number).includes(semesterId))
+        (user?.purchasedSemesters && semesters(user).includes(semesterId))
     ));
     setIsPending(false);
 

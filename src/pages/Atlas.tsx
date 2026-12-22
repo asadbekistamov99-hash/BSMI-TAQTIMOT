@@ -1003,7 +1003,7 @@ export default function Atlas({ isAdmin: isAdminProp, user }: { isAdmin?: boolea
   const [selectedSemester, setSelectedSemester] = useState<number | 'all'>('all');
   const [selectedEntry, setSelectedEntry] = useState<AtlasEntry | null>(null);
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
-  const isAdmin = isAdminProp ?? !!localStorage.getItem('adminToken');
+  const isAdmin = isAdminProp === true;
   const [isPaid, setIsPaid] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -1099,24 +1099,6 @@ export default function Atlas({ isAdmin: isAdminProp, user }: { isAdmin?: boolea
     }
   };
 
-  const handleGuestLogin = async () => {
-    if (isLoggingIn) return;
-    setIsLoggingIn(true);
-    setAuthError(null);
-    try {
-      const { robustSignInAnonymously, auth } = await import('../lib/firebase');
-      const result = await robustSignInAnonymously(auth);
-      if (result && result.user) {
-        window.location.reload();
-      }
-    } catch (error: any) {
-      console.error("Guest login failed", error);
-      setAuthError(error.message || "Guest login failed");
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
   useEffect(() => {
     const checkPayment = async () => {
       setIsPaid(false);
@@ -1164,67 +1146,7 @@ export default function Atlas({ isAdmin: isAdminProp, user }: { isAdmin?: boolea
       try {
         setLoading(true);
         // Fetch Atlas
-        let atlasData = await dbService.getAtlasEntries();
-        
-        if (atlasData.length === 0 && isAdmin) {
-          await seedAtlas();
-          atlasData = await dbService.getAtlasEntries();
-        }
-        
-        const augmentedAtlas = (atlasData || []).map(entry => {
-          const normLatin = (entry.latinName || '').toLowerCase().trim();
-          const normUz = (entry.uzbekName || '').toLowerCase().trim();
-          
-          let modelUrl = entry.modelUrl;
-          let needsUpdate = false;
-          
-          const brokenUrls = [
-            'gkjohnson/three-mesh-bvh/main/example/models/skull.glb',
-            'gkjohnson/three-mesh-bvh/master/example/models/skull.glb'
-          ];
-          const isBroken = !modelUrl || brokenUrls.some(b => modelUrl.includes(b)) || modelUrl.includes('Duck.glb') || modelUrl.includes('Lantern') || modelUrl.includes('DamagedHelmet');
-          
-          if (isBroken) {
-            if (normLatin.includes('frontale') || normUz.includes('peshona')) {
-              modelUrl = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb';
-              needsUpdate = true;
-            } else if (normLatin.includes('maxilla') || normUz.includes('yuqori jag') || normUz.includes('yuqori jag\'') || normUz.includes('yuqori jag`')) {
-              modelUrl = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb';
-              needsUpdate = true;
-            } else if (normLatin.includes('mandibula') || normUz.includes('pastki jag') || normUz.includes('pastki jag\'') || normUz.includes('pastki jag`')) {
-              modelUrl = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb';
-              needsUpdate = true;
-            } else if (normLatin.includes('scapula') || normUz.includes('kurak')) {
-              modelUrl = 'https://modelviewer.dev/shared-assets/models/Astronaut.glb';
-              needsUpdate = true;
-            } else if (normLatin.includes('humerus') || normUz.includes('yelka')) {
-              modelUrl = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb';
-              needsUpdate = true;
-            } else if (normLatin.includes('radius') || normUz.includes('bilak')) {
-              modelUrl = 'https://modelviewer.dev/shared-assets/models/glTF-Sample-Assets/Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb';
-              needsUpdate = true;
-            } else if (normLatin.includes('femur') || normUz.includes('son')) {
-              modelUrl = 'https://modelviewer.dev/shared-assets/models/Astronaut.glb';
-              needsUpdate = true;
-            } else {
-              modelUrl = 'https://modelviewer.dev/shared-assets/models/Astronaut.glb';
-              needsUpdate = true;
-            }
-          }
-          
-          if (needsUpdate && entry.id) {
-            console.log(`[ATLAS-AUTO-REPAIR] Repairing modelUrl for ${entry.latinName} persistently to:`, modelUrl);
-            dbService.updateAtlasEntry(entry.id, { modelUrl }).catch(e => {
-              console.warn(`Failed to repair entry ${entry.id}`, e);
-            });
-          }
-          
-          return {
-            ...entry,
-            modelUrl: modelUrl
-          };
-        });
-        
+        const augmentedAtlas = await dbService.getAtlasEntries();
         // 3D modellar katalogini (organ/muskul/suyak/nerv/tomir) shu bo'limga qo'shamiz
         const catalogEntries = catalogToAtlasEntries();
         setEntries([...augmentedAtlas, ...catalogEntries]);
@@ -1245,80 +1167,6 @@ export default function Atlas({ isAdmin: isAdminProp, user }: { isAdmin?: boolea
     };
     fetchData();
   }, [isAdmin]);
-
-  const seedAtlas = async () => {
-    const initialAtlas = [
-      { 
-        latinName: "Os frontale", 
-        uzbekName: "Peshona suyagi", 
-        description: "Kallaning oldingi qismini hosil qiluvchi juft bo'lmagan suyak. U kalla gumbazining oldingi qismini va kalla asosining oldingi qismini, ko'z kosasining yuqori devorini va burun bo'shlig'ini shakllantirishda ishtirok etadi.", 
-        image: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&auto=format",
-        modelUrl: "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
-      },
-      { 
-        latinName: "Maxilla", 
-        uzbekName: "Yuqori jag' suyagi", 
-        description: "Kallaning yuz qismidagi yirik va juft suyak. U burunning yon devorini, og'iz bo'shlig'i shiftini va ko'z kosasining pastki devorini hosil qilishda qatnashadi.", 
-        image: "https://images.unsplash.com/photo-1579154238328-1c4b7852c002?w=800&auto=format",
-        modelUrl: "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
-      },
-      { 
-        latinName: "Mandibula", 
-        uzbekName: "Pastki jag' suyagi", 
-        description: "Kallaning yuz qismidagi yagona harakatchan va juft bo'lmagan suyak. U pastki tishlarni ushlab turadi va chaynashda asosiy rolni o'ynaydi.", 
-        image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=800&auto=format",
-        modelUrl: "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
-      },
-      { 
-        latinName: "Scapula", 
-        uzbekName: "Kurak suyagi", 
-        description: "Yelka kamarining bir qismi bo'lgan yassi va uchburchak shakldagi suyak. U ko'krak qafasining orqa devorida joylashgan bo'lib, yelka bo'g'imining shakllanishida ishtirok etadi.", 
-        image: "https://images.unsplash.com/photo-1582719471384-894fbb16e074?w=800&auto=format",
-        modelUrl: "https://modelviewer.dev/shared-assets/models/Astronaut.glb"
-      },
-      {
-        latinName: "Humerus",
-        uzbekName: "Yelka suyagi",
-        description: "Qo'lning erkin qismidagi eng uzun va yo'g'on naysimon suyak. U proksimal qismida yelka kamari bilan, distal qismida tirsak va bilak suyaklari bilan bo'g'im hosil qiladi.",
-        image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=800&auto=format",
-        modelUrl: "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
-      },
-      {
-        radius: "Radius",
-        latinName: "Radius",
-        uzbekName: "Bilak suyagi",
-        description: "Bilakning tashqi tomonida joyhazlangan naysimon suyak. U tirsak bo'g'imini va bilak-panja bo'g'imini hosil qilishda qatnashadi.",
-        image: "https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?w=800&auto=format",
-        modelUrl: "https://modelviewer.dev/shared-assets/models/glTF-Sample-Assets/Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb"
-      },
-      {
-        latinName: "Femur",
-        uzbekName: "Son suyagi",
-        description: "Odam tanasidagi eng katta va baquvvat naysimon suyak. U proksimal uchida tos suyagi bilan chanoq-son bo'g'imini, distal uchida tizzada tizza qopqog'i va katta boldir suyagi bilan birlashadi.",
-        image: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&auto=format",
-        modelUrl: "https://modelviewer.dev/shared-assets/models/Astronaut.glb"
-      }
-    ];
-    
-    for (const item of initialAtlas) {
-      try {
-        await dbService.addAtlasEntry({
-          latinName: item.latinName,
-          uzbekName: item.uzbekName,
-          englishName: item.latinName,
-          russianName: item.uzbekName,
-          imageUrl: item.image,
-          image: item.image,
-          details: item.description,
-          description: item.description,
-          modelUrl: item.modelUrl || '',
-          semester: 1
-        });
-      } catch (e) {
-        console.warn("Atlas seeding item failed:", item.latinName, e);
-      }
-    }
-  };
 
   const tLabel = (key: string) => {
     const dicts: Record<string, Record<string, string>> = {

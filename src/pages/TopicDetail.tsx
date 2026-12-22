@@ -1,3 +1,4 @@
+import { semesters } from '../lib/entitlements';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '@google/model-viewer';
@@ -161,7 +162,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
   const [isPending, setIsPending] = useState(false);
   const [paymentCreatedAt, setPaymentCreatedAt] = useState<Date | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const isAdmin = isAdminProp ?? !!localStorage.getItem('adminToken');
+  const isAdmin = isAdminProp === true;
 
   // Fullscreen & Reading Comfort States
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -591,7 +592,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
     const topicHeading = topic.title['uz'] || topic.title['uz-UZ'] || 'Mavzu';
     const blob = new Blob([
       `=== ${topicHeading.toUpperCase()} ===\n`,
-      `Talaba: ${user?.displayName || 'Demo Foydalanuvchi'}\n`,
+      `Talaba: ${user?.displayName || 'Talaba'}\n`,
       `Sana: ${new Date().toLocaleString()}\n\n`,
       `QAYDLAR:\n`,
       `${noteText}\n\n`,
@@ -755,7 +756,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
       const semNum = initialFallback ? Number(initialFallback.semester) : (
         id.startsWith('sem_1') ? 1 : id.startsWith('sem_2') ? 2 : id.startsWith('sem_3') ? 3 : null
       );
-      if (isAdmin || user?.isAdmin || (semNum && (user?.purchasedSemesters || []).map(Number).includes(semNum))) {
+      if (isAdmin || (semNum && semesters(user).includes(semNum))) {
         setIsPaid(true);
         setIsPending(false);
       } else {
@@ -866,7 +867,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
             console.error("Error fetching related atlas entries:", err);
           }
 
-          if (isAdmin || user?.isAdmin) {
+          if (isAdmin) {
             setIsPaid(true);
             setIsPending(false);
           } else if (!user) {
@@ -874,7 +875,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
             setIsPending(false);
           } else {
             // Check direct user object first to prevent any lock-screen flickering
-            const currentPurchased = (user.purchasedSemesters || []).map(Number);
+            const currentPurchased = semesters(user);
             if (currentPurchased.includes(Number(topicData.semester))) {
               setIsPaid(true);
               setIsPending(false);
@@ -902,7 +903,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
               const userSnap = await getDoc(userRef);
               if (userSnap.exists()) {
                 const userData = userSnap.data();
-                const purchased = (userData.purchasedSemesters || []).map(Number);
+                const purchased = semesters(userData);
                 if (purchased.includes(Number(topicData.semester))) {
                   setIsPaid(true);
                   setIsPending(false);
@@ -2223,6 +2224,9 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
             )}
 
             {/* Related 3D Anatomy Models — sidebar, always visible without scrolling */}
+            {topic.semester === 3 && topic.order === 8 && <Link className="block p-4 rounded-xl bg-teal-100 text-teal-950 font-bold" to="/models/eye">
+              3D • Bulbus oculi →
+            </Link>}
             {relatedModels.length > 0 && (
               <div className="p-8 bg-white border border-slate-200/80 rounded-[32px] shadow-sm relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-2 h-full bg-brand-accent" />

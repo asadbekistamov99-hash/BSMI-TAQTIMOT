@@ -386,7 +386,7 @@ Oldinda noksimon teshik (*Apertura piriformis*), orqada halqumga ochiluvchi ikki
       ru: `## Глазница, полость носа и околоносовые пазухи. Топография черепа.`,
       en: `## The Orbit, Nasal Cavity, and Paranasal Sinuses. Detailed topography.`
     },
-    defaultModelId: "demo-head-scan",
+    defaultModelId: "skull-anatomy-hannah",
     latinTerms: SEMESTER_1_GLOSSARY_TERMS.filter(t => t.topicOrder === 6).map(t => `${t.latin} (${t.uzbek})`),
     terms: SEMESTER_1_GLOSSARY_TERMS.filter(t => t.topicOrder === 6)
   },

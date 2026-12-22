@@ -31,7 +31,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Human Heart (Cardiovascular)' 
     },
     latin: 'Cor Humanum',
-    url: 'https://modelviewer.dev/shared-assets/models/glTF-Sample-Assets/Models/Lantern/glTF-Binary/Lantern.glb', // Fallback base GLB, or dynamic models
+    url: '',
     desc: {
       uz: 'Yurakning ichki qorincha va bo\'lmachalari, klapanlari, o\'tkazuvchanlik tolalari va yirik qon-tomirlar sistemasi.',
       ru: 'Внутренние полости, клапаны, проводящая система и коронарные сосуды сердца человека.',
@@ -46,7 +46,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Human Cranium / Skull' 
     },
     latin: 'Cranium Sceletale',
-    url: 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb',
+    url: '',
     desc: {
       uz: 'Bosh suyaklarining o\'zaro birikishi, bo\'g\'imlari, miya qutisi teshiklari va yuz skeletoni qismlari.',
       ru: 'Анатомическое соединение костей мозгового и лицевого черепа, швы, отверстия и ямки.',
@@ -61,7 +61,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Full Skeletal System' 
     },
     latin: 'Systema Sceletale',
-    url: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+    url: '',
     desc: {
       uz: 'Gavda skeleti, umurtqa pog\'onasi sathi, ko\'krak qafasi, qo\'l va oyoq suyaklari birlashmalari.',
       ru: 'Костная система туловища, позвоночный столб, ребра, грудина и суставы конечностей.',
@@ -76,7 +76,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Brain & Nervous Structures' 
     },
     latin: 'Systema Nervosum',
-    url: 'https://modelviewer.dev/shared-assets/models/glTF-Sample-Assets/Models/Lantern/glTF-Binary/Lantern.glb',
+    url: '',
     desc: {
       uz: 'Markaziy asab tizimi, miya po\'stlog\'i bo\'limlari, miyacha, gipofiz va asosiy kalla-miya refleks asablari.',
       ru: 'Центральная нервная система, доли полушарий головного мозга, мозжечок и черепные нервы.',
@@ -91,7 +91,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Muscular / Myology System' 
     },
     latin: 'Systema Musculorum',
-    url: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+    url: '',
     desc: {
       uz: 'Yelka, ko\'krak, press va oyoq sohalari muskullari, paylar birlashgan joylari hamda tola yo\'nalishlari.',
       ru: 'Мышцы верхнего плечевого пояса, груди, брюшного пресса и конечностей, сухожилия.',
@@ -106,7 +106,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Femur Bone Detail (Osteology)' 
     },
     latin: 'Os Femoris / Femur',
-    url: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+    url: '',
     desc: {
       uz: 'Son suyagining anatomik qismlari, bo\'g\'im sirtlari, boshchasi, bo\'yni, katta va kichik ko\'stlari hamda barcha g\'adir-budur chiziqlari sathi.',
       ru: 'Анатомическое строение бедренной кости человека, суставные поверхности, вертелы, головка, шейка и шероховатая линия.',
@@ -121,7 +121,7 @@ export const ANATOMY_PRESETS: AnatomyPreset[] = [
       en: 'Humerus Bone Detail (Osteology)' 
     },
     latin: 'Os Humeri / Humerus',
-    url: 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb',
+    url: '',
     desc: {
       uz: 'Yelka suyagining anatomik qismlari, bo\'g\'im sirtlari, boshchasi, jarrohlik bo\'yni, tanasi, g\'adir-budurliklari va distal g\'altaksimon blok chiziqlari.',
       ru: 'Анатомическое строение плечевой кости человека: суставные поверхности, головка, хирургическая шейка, тело кости, бугорки и дистальный мыщелок.',
@@ -1540,7 +1540,11 @@ export default function Anatomy3DSuite({ src, alt, initialEntry, onBack, viewMod
   // Buffer GLTF Download Engine (original robust download script)
   useEffect(() => {
     const fetchSrc = (usingCustomSrc && src) ? src : activePreset.url;
-    if (!fetchSrc) return;
+    if (!fetchSrc) {
+      setBlobUrl(null);
+      setError('Bu tuzilma uchun 3D fayl mavjud emas.');
+      return;
+    }
 
     setBlobUrl(null);
     setProgress(0);
@@ -1838,23 +1842,8 @@ export default function Anatomy3DSuite({ src, alt, initialEntry, onBack, viewMod
 
   // Filter components with search and layers
   const partsList = (() => {
-    let baseParts: any[] = [];
-    if (usingCustomSrc && initialEntry) {
-      if (Array.isArray(initialEntry.pins) && initialEntry.pins.length > 0) {
-        baseParts = initialEntry.pins;
-      } else {
-        const nameL = (initialEntry.latinName || initialEntry.uzbekName || '').toLowerCase();
-        if (nameL.includes('frontale') || nameL.includes('peshona')) baseParts = ANATOMY_PARTS['frontale'] || [];
-        else if (nameL.includes('maxilla') || nameL.includes('yuqori jag')) baseParts = ANATOMY_PARTS['maxilla'] || [];
-        else if (nameL.includes('mandibula') || nameL.includes('pastki jag')) baseParts = ANATOMY_PARTS['mandibula'] || [];
-        else if (nameL.includes('scapula') || nameL.includes('kurak')) baseParts = ANATOMY_PARTS['scapula'] || [];
-        else if (nameL.includes('humerus') || nameL.includes('yelka')) baseParts = ANATOMY_PARTS['humerus'] || [];
-        else if (nameL.includes('radius') || nameL.includes('bilak')) baseParts = ANATOMY_PARTS['radius'] || [];
-        else if (nameL.includes('femur') || nameL.includes('son')) baseParts = ANATOMY_PARTS['femur'] || [];
-      }
-    } else {
-      baseParts = ANATOMY_PARTS[activePreset.id] || [];
-    }
+    // Coordinates must be authored for this particular model.
+    const baseParts=usingCustomSrc && Array.isArray(initialEntry?.pins)?initialEntry.pins:[];
     // Return base anatomical list merged with our interactive custom points
     return [...baseParts, ...customPins];
   })();
@@ -2458,9 +2447,9 @@ export default function Anatomy3DSuite({ src, alt, initialEntry, onBack, viewMod
 
               {/* Anatomy Presets Selection List */}
               <div className="space-y-3 mb-8">
-                <span className="text-[8px] font-black text-white/40 tracking-widest uppercase block mb-2">ANATOMY SYSTEMS LAB:</span>
+                <span className="text-[8px] font-black text-white/40 tracking-widest uppercase block mb-2">{ANATOMY_PRESETS.some(p=>p.url)?'3D':'Qo‘shimcha modellar yuklanmagan'}</span>
                 <div className="grid grid-cols-1 gap-2">
-                  {ANATOMY_PRESETS.map((preset) => (
+                  {ANATOMY_PRESETS.filter(p=>p.url).map((preset) => (
                     <button
                       key={preset.id}
                       onClick={() => {

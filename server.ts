@@ -1,3 +1,5 @@
+import { chatAccess } from './server/chatAccess.js';
+import { installAdminAuth } from './server/adminAuth.js';
 import express from 'express';
 import path from 'path';
 import crypto from 'crypto';
@@ -6,7 +8,6 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import https from 'https';
 import { execSync } from 'child_process';
-import { getAnatomyFallbackResponse } from './src/data/anatomyFallbackEngine.js';
 import {
   resolveThreshold,
   resolveModelList,
@@ -35,24 +36,6 @@ dotenv.config();
 
 export async function createServerApp() {
   const app = express();
-  const sessionSecret = process.env.ADMIN_SESSION_SECRET;
-  const signSession = (issuedAt: number) => {
-    if (!sessionSecret) return '';
-    const payload = String(issuedAt);
-    return `${payload}.${crypto.createHmac('sha256', sessionSecret).update(payload).digest('hex')}`;
-  };
-  const verifySession = (token: string) => {
-    if (!sessionSecret) return false;
-    const [issuedAt, signature] = token.split('.');
-    if (!issuedAt || !signature || Date.now() - Number(issuedAt) > 8 * 60 * 60 * 1000) return false;
-    const expected = signSession(Number(issuedAt)).split('.')[1];
-    return !!expected && signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
-  };
-  const requireAdmin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const cookie = req.headers.cookie?.match(/(?:^|;)\s*bsmi_admin=([^;]+)/)?.[1];
-    if (!cookie || !verifySession(cookie)) return res.status(401).json({ error: 'Admin autentifikatsiyasi talab qilinadi' });
-    next();
-  };
   const PORT = 3000;
 
   // Baseline response hardening. HSTS is only emitted in production because
@@ -97,19 +80,8 @@ export async function createServerApp() {
     errorMessage?: string;
   }
 
-  const performanceLogs: PerformanceLog[] = [
-    { id: 'p1', timestamp: new Date(Date.now() - 3600000 * 4).toISOString(), operation: 'translate-theory', model: 'gemini-2.5-flash', durationMs: 4200, inputLength: 1250, status: 'success' },
-    { id: 'p2', timestamp: new Date(Date.now() - 3600000 * 3.5).toISOString(), operation: 'translate-quizzes', model: 'gemini-2.5-flash', durationMs: 5800, inputLength: 3200, status: 'success' },
-    { id: 'p3', timestamp: new Date(Date.now() - 3600000 * 3).toISOString(), operation: 'ai-chat', model: 'gemini-3.5-flash', durationMs: 1800, inputLength: 150, status: 'success' },
-    { id: 'p4', timestamp: new Date(Date.now() - 3600000 * 2.5).toISOString(), operation: 'translate-theory', model: 'gemini-2.5-flash', durationMs: 9800, inputLength: 2800, status: 'success' },
-    { id: 'p5', timestamp: new Date(Date.now() - 3600000 * 2).toISOString(), operation: 'ai-chat', model: 'gemini-3.5-flash', durationMs: 2500, inputLength: 450, status: 'success' },
-    { id: 'p6', timestamp: new Date(Date.now() - 3600000 * 1.5).toISOString(), operation: 'translate-quizzes', model: 'gemini-2.5-flash', durationMs: 12400, inputLength: 6400, status: 'success' },
-    { id: 'p7', timestamp: new Date(Date.now() - 3600000 * 1).toISOString(), operation: 'translate-theory', model: 'gemini-2.5-flash', durationMs: 3900, inputLength: 800, status: 'success' },
-    { id: 'p8', timestamp: new Date(Date.now() - 1800000).toISOString(), operation: 'ai-chat', model: 'gemini-3.5-flash', durationMs: 1100, inputLength: 80, status: 'success' },
-    { id: 'p9', timestamp: new Date(Date.now() - 600000).toISOString(), operation: 'translate-theory', model: 'gemini-2.5-flash', durationMs: 4500, inputLength: 1400, status: 'success' }
-  ];
+  const performanceLogs: PerformanceLog[] = [];
 
-  let latencySimulationMode: 'none' | 'slow-api' | 'heavy-load' = 'none';
 
   const addPerformanceLog = (operation: string, model: string, durationMs: number, inputLength: number, status: 'success' | 'error', errorMessage?: string) => {
     performanceLogs.unshift({
@@ -127,15 +99,6 @@ export async function createServerApp() {
     }
   };
 
-  const getLatencyDelay = () => {
-    if (latencySimulationMode === 'slow-api') {
-      return Math.floor(6000 + Math.random() * 4000); // 6-10s delay
-    }
-    if (latencySimulationMode === 'heavy-load') {
-      return Math.floor(12000 + Math.random() * 8000); // 12-20s delay
-    }
-    return 0;
-  };
 
   // Gemini API key candidate keys - prioritized environment key for zero latency penalty
   const getCandidateKeys = (): string[] => {
@@ -210,107 +173,44 @@ export async function createServerApp() {
       const parsed = new URL(urlStr);
       const host = parsed.hostname.toLowerCase();
       
-      return (
-        host === 'modelviewer.dev' ||
-        host.endsWith('.appwrite.io') ||
-        host.endsWith('.supabase.co') ||
-        host.endsWith('.googleapis.com') ||
-        host.endsWith('.firebasestorage.app') ||
-        host.endsWith('.githubusercontent.com') ||
-        host.endsWith('.bsmianatomy.uz') ||
-        host === 'bsmianatomy.uz' ||
-        host.includes('github') ||
-        host.includes('dropbox') ||
-        host.includes('mediafire') ||
-        host.includes('google') ||
-        host === 'localhost' ||
-        host === '127.0.0.1'
-      );
+      const providers=['modelviewer.dev','appwrite.io','supabase.co','googleapis.com',
+        'firebasestorage.app','githubusercontent.com','bsmianatomy.uz','github.com',
+        'dropbox.com','dropboxusercontent.com','mediafire.com','drive.google.com','docs.google.com'];
+      return parsed.protocol==='https:' && !parsed.port && !parsed.username && !parsed.password &&
+        providers.some(domain=>host===domain || host.endsWith('.'+domain));
     } catch (e) {
       return false;
     }
   };
 
+  const {requireAdmin, hasSession} = installAdminAuth(app);
+
   // API Routes
   app.get('/api/proxy', async (req: express.Request, res: any) => {
     const url = req.query.url as string;
-    if (!url) {
-      return res.status(400).json({ error: 'Fayl havolasi kiritilmagan' });
-    }
-
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      return res.status(400).json({ error: 'Noto‘g‘ri havola formati' });
-    }
-
-    if (!isUrlAllowed(url)) {
-      return res.status(403).json({ error: 'Ushbu manbaga ulanish xavfsizlik qoidalariga asosan taqiqlangan (Forbidden)' });
-    }
-
-    console.log(`[PROXY] Forwarding request for asset from: ${url}`);
-    
-    // Fallback URLs
-    const fallbacks = [
-      'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb',
-      'https://modelviewer.dev/shared-assets/models/Astronaut.glb'
-    ];
-
-    const tryFallback = async (originalErrorMessage: string) => {
-      console.log(`[PROXY-FALLBACK] Primary failed for ${url}. Attempting resilient fallbacks...`);
-      for (const fallbackUrl of fallbacks) {
-        try {
-          console.log(`[PROXY-FALLBACK] Trying fallback URL: ${fallbackUrl}`);
-          const fbResponse = await fetch(fallbackUrl);
-          if (fbResponse.ok) {
-            const contentType = fbResponse.headers.get('content-type') || 'application/octet-stream';
-            const buffer = await fbResponse.arrayBuffer();
-            res.setHeader('Access-Control-Allow-Origin', '*');
-            res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-            res.setHeader('Content-Type', contentType);
-            res.setHeader('X-Proxy-Fallback', 'true');
-            res.setHeader('X-Proxy-Original-Error', encodeURIComponent(originalErrorMessage));
-            console.log(`[PROXY-FALLBACK] Successfully recovered using fallback: ${fallbackUrl}`);
-            return res.send(Buffer.from(buffer));
-          }
-        } catch (fbErr: any) {
-          console.warn(`[PROXY-FALLBACK] Fallback failed for ${fallbackUrl}: ${fbErr.message}`);
-        }
-      }
-      return res.status(500).json({ error: `Fayl va uning zaxira nusxalarini yuklash imkoni bo'lmadi. Asl xatolik: ${originalErrorMessage}` });
-    };
-
+    if (typeof url!=='string'||!url) return res.status(400).json({error:'Fayl manzilini kiriting.'});
+    if (!isUrlAllowed(url)) return res.status(403).json({error:'Fayl manbasiga ruxsat yo‘q.'});
     try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        let errMessage = `status ${response.status} (${response.statusText})`;
-        if (url.includes('appwrite')) {
-          if (response.status === 401) {
-            errMessage = "Appwrite loyihangizda ushbu Storage Bucket uchun Read (O'qish) ruxsati berilmagan! Iltimos, Appwrite panelingizda [Storage -> Bucket ID -> Settings -> Permissions] qismiga o'ting, 'Any' roliga 'Read' (O'qish) ruxsatini qo'shing va saqlang.";
-          } else if (response.status === 404) {
-            errMessage = "Appwrite loyihasida ushbu 3D model fayli topilmadi (404 Not Found) yoki xavfsizlik sozlamalari cheklangan!";
-          } else {
-            errMessage = `Appwrite faylini yuklab bo'lmadi: status ${response.status} (${response.statusText})`;
-          }
-        }
-        
-        // If it's a 3D model/Appwrite request, try to serve fallback instead of returning error status
-        if (url.includes('storage') || url.includes('bucket') || url.endsWith('.glb') || url.endsWith('.gltf') || url.includes('appwrite')) {
-          return await tryFallback(errMessage);
-        }
-
-        return res.status(response.status).json({ error: errMessage });
+      const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(45000)});
+      if (!response.ok || !response.body) {
+        await response.body?.cancel();
+        return res.status(response.status===404?404:502).json({error:'So‘ralgan fayl olinmadi.'});
       }
-
-      const contentType = response.headers.get('content-type') || 'application/octet-stream';
-      const buffer = await response.arrayBuffer();
-
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-      res.setHeader('Content-Type', contentType);
-      
-      return res.send(Buffer.from(buffer));
-    } catch (error: any) {
-      console.warn(`[PROXY] Primary fetch failed for ${url}. Error: ${error.message}`);
-      return await tryFallback(error.message);
+      const type=response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()||'application/octet-stream';
+      if (/html|javascript|svg|xml$/.test(type) && !type.startsWith('application/vnd.openxmlformats-')) {
+        await response.body.cancel();
+        return res.status(415).json({error:'Fayl turi qo‘llab-quvvatlanmaydi.'});
+      }
+      res.setHeader('Content-Type',type);
+      res.setHeader('Content-Disposition','attachment');
+      res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");
+      res.setHeader('Cache-Control','private, no-store');
+      const {Readable}=await import('node:stream');
+      const {pipeline}=await import('node:stream/promises');
+      await pipeline(Readable.fromWeb(response.body as any),res);
+    } catch {
+      if (!res.headersSent && !res.destroyed) return res.status(502).json({error:'Fayl yuklanmadi. Manbani tekshiring.'});
+      res.destroy();
     }
   });
 
@@ -325,7 +225,7 @@ export async function createServerApp() {
   }
   app.use('/uploads', express.static(uploadsDir));
 
-  app.post('/api/upload', (req: express.Request, res: any) => {
+  app.post('/api/upload', requireAdmin, (req: express.Request, res: any) => {
     // Serverless local disks cannot provide durable uploaded-file URLs.
     if (process.env.VERCEL) {
       return res.status(503).json({ error: 'LOCAL_STORAGE_UNAVAILABLE: Bulut fayl saqlash xizmatidan foydalaning.' });
@@ -412,7 +312,7 @@ export async function createServerApp() {
   });
 
   // Performance Monitoring Endpoints
-  app.get('/api/performance-metrics', (req, res) => {
+  app.get('/api/performance-metrics', requireAdmin, (req, res) => {
     try {
       const statsByOperation: any = {};
       const operations = ['translate-theory', 'translate-quizzes', 'ai-chat', 'generate-theory', 'generate-study-guide'];
@@ -436,17 +336,14 @@ export async function createServerApp() {
       const totalLogsCount = performanceLogs.length;
       const totalDuration = performanceLogs.reduce((sum, l) => sum + l.durationMs, 0);
       const avgResponseTimeMs = totalLogsCount > 0 ? Math.round(totalDuration / totalLogsCount) : 0;
-      const successRate = totalLogsCount > 0 ? parseFloat(((performanceLogs.filter(l => l.status === 'success').length / totalLogsCount) * 100).toFixed(1)) : 100;
+      const successRate = totalLogsCount > 0 ? parseFloat(((performanceLogs.filter(l => l.status === 'success').length / totalLogsCount) * 100).toFixed(1)) : null;
 
       let systemStatus = 'Healthy';
       let systemDescription = 'Hamma tizimlar barqaror va tezkor ishlamoqda.';
       
-      if (latencySimulationMode === 'slow-api') {
-        systemStatus = 'Degraded (High Latency)';
-        systemDescription = 'API javob berish kechikishi ortgan (Sun\'iy simulyatsiya rejimi faol).';
-      } else if (latencySimulationMode === 'heavy-load') {
-        systemStatus = 'Critical (Heavy Load)';
-        systemDescription = 'Tizim yuqori yuklama ostida. So‘rovlar navbati ortmoqda (Simulyatsiya faol).';
+      if (!totalLogsCount) {
+        systemStatus='No data';
+        systemDescription='Bu server jarayonida hali AI so‘rovlari qayd etilmagan.';
       } else if (avgResponseTimeMs > 6000) {
         systemStatus = 'Degraded';
         systemDescription = 'O‘rtacha javob berish vaqti normadan ortgan (Ta\'mirlash tavsiya etiladi).';
@@ -459,9 +356,8 @@ export async function createServerApp() {
         status: systemStatus,
         description: systemDescription,
         avgResponseTimeMs,
-        totalRequests: 156400 + totalLogsCount,
+        totalRequests: totalLogsCount,
         successRate,
-        latencySimulationMode,
         metricsByOperation: statsByOperation,
         recentLogs: performanceLogs.slice(0, 40)
       });
@@ -470,18 +366,8 @@ export async function createServerApp() {
     }
   });
 
-  app.post('/api/performance-metrics/toggle-simulation', (req, res) => {
-    try {
-      const { mode } = req.body;
-      if (mode === 'none' || mode === 'slow-api' || mode === 'heavy-load') {
-        latencySimulationMode = mode;
-        console.log(`[PERFORMANCE] Latency simulation mode changed to: ${mode}`);
-        return res.json({ success: true, mode: latencySimulationMode });
-      }
-      res.status(400).json({ error: 'Noto‘g‘ri rejim' });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
-    }
+  app.post(['/api/performance-metrics/toggle-simulation','/api/performance-metrics/add-test-log'],requireAdmin,(_req,res)=>{
+    res.sendStatus(410);
   });
 
   app.post('/api/performance-metrics/clear', requireAdmin, (req, res) => {
@@ -494,41 +380,8 @@ export async function createServerApp() {
     }
   });
 
-  app.post('/api/performance-metrics/add-test-log', requireAdmin, (req, res) => {
-    try {
-      const { operation, model, durationMs, inputLength, status, errorMessage } = req.body;
-      addPerformanceLog(
-        operation || 'translate-theory',
-        model || 'gemini-2.5-flash',
-        Number(durationMs) || 1500,
-        Number(inputLength) || 500,
-        status || 'success',
-        errorMessage
-      );
-      res.json({ success: true, logsCount: performanceLogs.length });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
-    }
-  });
 
-  app.post('/api/admin/login', (req, res) => {
-    const { username, password } = req.body;
-    const adminUsername = process.env.ADMIN_USERNAME;
-    const adminPassword = process.env.ADMIN_PASSWORD;
-
-    if (!adminUsername || !adminPassword || !sessionSecret) {
-      return res.status(503).json({ success: false, message: 'Admin autentifikatsiyasi serverda sozlanmagan' });
-    }
-    if (username && password && username.trim() === adminUsername && password.trim() === adminPassword) {
-      const token = signSession(Date.now());
-      res.setHeader('Set-Cookie', `bsmi_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800`);
-      res.json({ success: true, token: 'admin-authenticated' });
-    } else {
-      res.status(401).json({ success: false, message: 'Noto‘g‘ri login yoki parol' });
-    }
-  });
-
-  app.post('/api/generate-quizzes', async (req: express.Request, resValue: any) => {
+  app.post('/api/generate-quizzes', requireAdmin, async (req: express.Request, resValue: any) => {
     try {
       const { topicTitle, count = 30, userKey } = req.body;
       
@@ -969,11 +822,6 @@ Quyidagi TOZA JSON formatida, boshqa hech qanday matnsiz javob bering:
 
       console.log(`Generating textbook theory for: ${topicTitle}`);
 
-      // Apply latency simulation delay
-      const simDelay = getLatencyDelay();
-      if (simDelay > 0) {
-        await new Promise(resolve => setTimeout(resolve, simDelay));
-      }
 
       const prompt = `Siz tibbiyot oliygohining Odam Anatomiyasi (Human Anatomy) kafedrasi professori va darslik muallifisiz. 
 Talabalar uchun "${topicTitle}" mavzusida o'ta mukammal, to'liq va professional darajada darslik bobi (theoretical chapter) materialini O'zbek tilida (lotincha terminlari bilan) yozib bering.
@@ -1070,11 +918,6 @@ DIQQAT:
 
       console.log(`Generating Study Guide for: ${topicTitle} (${language})`);
 
-      // Apply latency simulation delay
-      const simDelay = getLatencyDelay();
-      if (simDelay > 0) {
-        await new Promise(resolve => setTimeout(resolve, simDelay));
-      }
 
       const prompt = `Human Anatomy (Odam anatomiyasi) bo'yicha "${topicTitle}" mavzusi uchun quyidagi nazariy darslik materialidan foydalanib mukammal "O'quv Qo'llanmasi" (Study Guide) tayyorlab ber.
 Til: ${language === 'ru' ? 'Rustcha' : language === 'en' ? 'Inglizcha' : 'O\'zbekcha'}.
@@ -1442,8 +1285,8 @@ ${inputJSON}`;
     return res.status(400).json({ ok: false, error: hint, detail: msg.replace(/AQ\.[0-9A-Za-z_.\-]+|AIza[0-9A-Za-z_\-]+/g, '[kalit]') });
   });
 
-  app.post('/api/ai-chat', async (req: express.Request, resValue: any) => {
-    console.log('User AI Chat request received:', req.body.message?.substring(0, 50));
+  app.post('/api/ai-chat', chatAccess(hasSession), async (req: express.Request, resValue: any) => {
+
     const startTime = Date.now();
     const { message, history, images, userKey } = req.body;
 
@@ -1458,11 +1301,6 @@ ${inputJSON}`;
     }
 
     try {
-      // Apply latency simulation delay
-      const simDelay = getLatencyDelay();
-      if (simDelay > 0) {
-        await new Promise(resolve => setTimeout(resolve, simDelay));
-      }
       
       const contents = [];
       if (Array.isArray(history) && history.length > 0) {
@@ -1576,21 +1414,16 @@ ANATOMIYA VA LOTIN TILI BO'YICHA ISHLASH USLUBI:
       }
 
       if (!text) {
-        console.log('Gemini API unreachable or timed out. Activating Anatomy Knowledge Fallback Engine...');
-        const detectedLang = (message && /[а-яА-ЯёЁ]/.test(message)) ? 'ru' : 'uz';
-        text = getAnatomyFallbackResponse(message || '', detectedLang);
+        addPerformanceLog('ai-chat','provider',Date.now()-startTime,(message||'').length,'error');
+        return resValue.status(503).json({error:'AI javobi olinmadi. Keyinroq qayta urinib ko‘ring.'});
       }
 
       addPerformanceLog('ai-chat', 'gemini-3.7-flash', Date.now() - startTime, (message || '').length, 'success');
       resValue.json({ text, groundingSources });
 
     } catch (error: any) {
-      console.error('User AI Chat Error:', error);
-      // Even on severe exception, return high quality anatomy knowledge response
-      const detectedLang = (message && /[а-яА-ЯёЁ]/.test(message)) ? 'ru' : 'uz';
-      const fallbackText = getAnatomyFallbackResponse(message || '', detectedLang);
-      addPerformanceLog('ai-chat', 'gemini-3.7-flash', Date.now() - startTime, (message || '').length, 'success');
-      resValue.json({ text: fallbackText, groundingSources: [] });
+      addPerformanceLog('ai-chat','provider',Date.now()-startTime,(message||'').length,'error');
+      resValue.status(502).json({error:'AI xizmatida xato yuz berdi.'});
     }
   });
 
@@ -1648,8 +1481,8 @@ ANATOMIYA VA LOTIN TILI BO'YICHA ISHLASH USLUBI:
           }
         });
       }
-      const adminSecretCode = process.env.ADMIN_SECRET_CODE || 'qwsxazxc123';
-      const hasSecurityCode = containsSecretCode([userTextCombined], adminSecretCode);
+      const adminSecretCode = process.env.ADMIN_SECRET_CODE?.trim() || '';
+      const hasSecurityCode = !!adminSecretCode && containsSecretCode([userTextCombined], adminSecretCode);
 
       // Faqat maxfiy kod yuborilgan bo'lsa, buyruq sifatida oldingi foydalanuvchi xabarini olamiz
       const codeOnly = hasSecurityCode

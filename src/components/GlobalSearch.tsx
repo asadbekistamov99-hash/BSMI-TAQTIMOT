@@ -405,7 +405,7 @@ export default function GlobalSearch() {
         id="global-search-trigger"
       >
         <Search className="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors" />
-        <span className="hidden lg:inline text-slate-400 pr-3">
+        <span className="hidden 2xl:inline text-slate-400 pr-3">
           {language === 'uz' ? 'Qidirish (Ctrl+K)...' : language === 'ru' ? 'Поиск (Ctrl+K)...' : 'Search (Ctrl+K)...'}
         </span>
         <span className="hidden md:flex items-center gap-0.5 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9px] font-mono text-slate-500 shadow-2xs">

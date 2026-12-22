@@ -1,3 +1,4 @@
+import { semesters } from '../lib/entitlements';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -65,7 +66,7 @@ export default function Presentation({ user, isAdmin = false }: PresentationProp
 
   // Check user access permissions for semesters 1, 2, 3
   const checkAccess = async () => {
-    if (isAdmin || user?.isAdmin) {
+    if (isAdmin) {
       setPurchasedSemesters([1, 2, 3]);
       setPendingSemesters([]);
       setAccessLoading(false);
@@ -84,7 +85,7 @@ export default function Presentation({ user, isAdmin = false }: PresentationProp
       const pending: number[] = [];
 
       // 1. Direct user object
-      const userPurchased = (user.purchasedSemesters || []).map(Number);
+      const userPurchased = semesters(user);
       userPurchased.forEach((s: number) => {
         if (!unlocked.includes(s)) unlocked.push(s);
       });
@@ -132,29 +133,9 @@ export default function Presentation({ user, isAdmin = false }: PresentationProp
     checkAccess();
   }, [user, isAdmin]);
 
-  // Real-time listener on Firestore user doc to immediately unlock upon admin approval
-  useEffect(() => {
-    if (!user?.uid || isAdmin) return;
-
-    try {
-      const unsubscribe = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          const list = (data.purchasedSemesters || []).map(Number);
-          setPurchasedSemesters(prev => Array.from(new Set([...prev, ...list])));
-        }
-      }, (err) => {
-        console.warn("User onSnapshot error in Presentation:", err);
-      });
-
-      return () => unsubscribe();
-    } catch (e) {
-      console.warn("onSnapshot setup error in Presentation:", e);
-    }
-  }, [user?.uid, isAdmin]);
-
+  // App supplies fresh profile snapshots, including revocations.
   const isSemesterUnlocked = (semesterNumber: number): boolean => {
-    if (isAdmin || user?.isAdmin) return true;
+    if (isAdmin) return true;
     if (!user) return false;
     return purchasedSemesters.includes(Number(semesterNumber));
   };
@@ -447,7 +428,7 @@ export default function Presentation({ user, isAdmin = false }: PresentationProp
 
                 {/* Real-time Access Status Badge */}
                 <div className="px-4 py-2 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2">
-                  {isAdmin || user?.isAdmin ? (
+                  {isAdmin ? (
                     <>
                       <ShieldCheck className="w-4 h-4 text-emerald-400" />
                       <span className="text-emerald-300 font-bold">Admin: Barcha 3 semestr ochiq</span>

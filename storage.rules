@@ -6,7 +6,8 @@ service firebase.storage {
     }
 
     function isAdmin() {
-      return isSignedIn() && request.auth.token.email.matches('(?i)asadbekistamov99@gmail.com');
+      return isSignedIn() && (request.auth.token.get('admin', false) == true ||
+        (request.auth.token.email_verified == true && request.auth.token.email.lower() == "asadbekistamov99@gmail.com"));
     }
 
     match /midterms/{allPaths=**} {

@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence, signInAnonymously, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore, enableNetwork } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -49,56 +49,6 @@ export async function reconnectFirestore() {
 }
 
 export const auth = getAuth(app);
-
-export async function robustSignInAnonymously(authObj: any) {
-  try {
-    return await signInAnonymously(authObj);
-  } catch (error: any) {
-    console.warn("Standard anonymous login failed, trying fallback guest user account...", error);
-    const guestEmail = "guest@bsmi-anatomy.uz";
-    const guestPassword = "guestPassword123!";
-    try {
-      const cred = await signInWithEmailAndPassword(authObj, guestEmail, guestPassword);
-      return cred;
-    } catch (signInError: any) {
-      if (
-        signInError.code === 'auth/user-not-found' || 
-        signInError.code === 'auth/invalid-credential' || 
-        signInError.code === 'auth/invalid-login-credentials' ||
-        signInError.code === 'auth/wrong-password' ||
-        signInError.code === 'auth/operation-not-allowed' ||
-        signInError.code === 'auth/admin-restricted-operation'
-      ) {
-        try {
-          const cred = await createUserWithEmailAndPassword(authObj, guestEmail, guestPassword);
-          return cred;
-        } catch (createError: any) {
-          console.warn("Failed to create fallback guest account. Resorting to LOCAL Virtual Guest fallback...", createError);
-          const mockUser = {
-            uid: 'local_virtual_guest',
-            isAnonymous: true,
-            displayName: 'Mehmon Talaba',
-            email: 'guest@bsmi-anatomy.uz'
-          };
-          sessionStorage.setItem('virtualGuestUser', JSON.stringify(mockUser));
-          window.dispatchEvent(new Event('local_auth_changed'));
-          return { user: mockUser };
-        }
-      } else {
-        console.warn("Failed to sign in to fallback guest account. Resorting to LOCAL Virtual Guest fallback...", signInError);
-        const mockUser = {
-          uid: 'local_virtual_guest',
-          isAnonymous: true,
-          displayName: 'Mehmon Talaba',
-          email: 'guest@bsmi-anatomy.uz'
-        };
-        sessionStorage.setItem('virtualGuestUser', JSON.stringify(mockUser));
-        window.dispatchEvent(new Event('local_auth_changed'));
-        return { user: mockUser };
-      }
-    }
-  }
-}
 
 // Enforce browser-grade local storage persistence for users stays logged in
 setPersistence(auth, browserLocalPersistence).catch((error) => {

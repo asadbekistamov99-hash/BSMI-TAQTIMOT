@@ -1,3 +1,4 @@
+import { semesters, visiblePayment } from './entitlements';
 import { MAX_INLINE_PRESENTATION_BYTES } from './presentationPayload';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { db, auth, OperationType, handleFirestoreError } from './firebase';
@@ -1092,73 +1093,11 @@ export const dbService = {
 
   // 7. PAYMENTS
   async getPayment(userId: string, semesterId: number): Promise<any | null> {
-    const isGuestFullAccess =
-      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('guestModeFullAccess') === 'true') ||
-      userId === 'guest_bsmi_student';
-
-    if (isGuestFullAccess) {
-      return {
-        id: `guest_payment_${semesterId}`,
-        userId: userId || 'guest_bsmi_student',
-        semesterId: Number(semesterId),
-        status: 'approved',
-        amount: 0,
-        createdAt: new Date().toISOString()
-      };
+    const payment = await readPayment(userId,semesterId);
+    if (!payment || !['approved','completed'].includes(payment.status)) {
+      return visiblePayment(null,payment,userId,semesterId);
     }
-
-    if (isAppwriteEnabled() && appwriteDb) {
-      try {
-        const paymentId = `${userId}_${semesterId}`;
-        const data = await appwriteDb.getDocument(appwriteDatabaseId, 'payments', paymentId);
-        return mapAppwritePayment(data);
-      } catch (err) {
-        // Soft error, try Supabase or Firebase naturally
-      }
-    }
-
-    if (isSupabaseEnabled() && supabase) {
-      try {
-        const uniqueId = `${userId}_${semesterId}`;
-        const { data, error } = await supabase
-          .from('payments')
-          .select('*')
-          .eq('id', uniqueId)
-          .maybeSingle();
-        if (error && error.code !== 'PGRST116') throw error;
-        return data ? mapPayment(data) : null;
-      } catch (err) {
-        console.warn("Supabase getPayment failed, fallback to Firebase:", err);
-        supabaseFallbackActive = true;
-        try {
-          const paymentId = `${userId}_${semesterId}`;
-          const pSnap = await getDoc(doc(db, 'payments', paymentId));
-          if (pSnap.exists()) {
-            return { id: pSnap.id, ...pSnap.data() };
-          }
-        } catch (fbErr) {
-          console.warn("Firestore getPayment failed, using local fallback state", fbErr);
-        }
-      }
-    } else {
-      try {
-        const paymentId = `${userId}_${semesterId}`;
-        const pSnap = await getDoc(doc(db, 'payments', paymentId));
-        if (pSnap.exists()) {
-          return { id: pSnap.id, ...pSnap.data() };
-        }
-      } catch (fbErr) {
-        console.warn("Firestore getPayment failed, using local fallback state", fbErr);
-      }
-    }
-
-    // Try local storage local state backup
-    try {
-      const localPay = localStorage.getItem(`payment_${userId}_${semesterId}`);
-      if (localPay) return JSON.parse(localPay);
-    } catch (e) {}
-
-    return null;
+    return visiblePayment(await readProfile(userId),payment,userId,semesterId);
   },
 
   async getAllPayments(): Promise<any[]> {
@@ -1343,110 +1282,8 @@ export const dbService = {
 
   // 9. PROFILES
   async getProfile(userId: string): Promise<any | null> {
-    const isGuestFullAccess =
-      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('guestModeFullAccess') === 'true') ||
-      userId === 'guest_bsmi_student';
-
-    const enrichGuestProfile = (p: any) => {
-      if (!p) return null;
-      if (isGuestFullAccess) {
-        const existing = Array.isArray(p.purchasedSemesters) ? p.purchasedSemesters.map(Number) : [];
-        return {
-          ...p,
-          isGuest: true,
-          hasFullAccess: true,
-          purchasedSemesters: Array.from(new Set([...existing, 1, 2, 3]))
-        };
-      }
-      return p;
-    };
-
-    if (isAppwriteEnabled() && appwriteDb) {
-      try {
-        const data = await appwriteDb.getDocument(appwriteDatabaseId, 'profiles', userId);
-        return enrichGuestProfile({
-          uid: data.$id,
-          email: data.email,
-          displayName: data.displayName || data.display_name,
-          photoURL: data.photoURL || data.photo_url,
-          isAdmin: data.isAdmin || data.is_admin,
-          role: data.role,
-          purchasedSemesters: data.purchasedSemesters || data.purchased_semesters || [],
-          isBlocked: data.isBlocked || data.is_blocked
-        });
-      } catch (err) {
-        console.warn("Appwrite getProfile failed, trying Supabase...", err);
-      }
-    }
-
-    if (isSupabaseEnabled() && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', userId)
-          .maybeSingle();
-        if (error) throw error;
-        return data ? enrichGuestProfile({
-          uid: data.id,
-          email: data.email,
-          displayName: data.display_name,
-          photoURL: data.photo_url,
-          isAdmin: data.is_admin,
-          role: data.role,
-          purchasedSemesters: data.purchased_semesters || [],
-          isBlocked: data.is_blocked
-        }) : null;
-      } catch (err) {
-        console.warn("Supabase getProfile failed, fallback to Firebase:", err);
-        supabaseFallbackActive = true;
-        try {
-          const userRef = doc(db, 'users', userId);
-          const userSnap = await getDoc(userRef);
-          if (userSnap.exists()) {
-            return enrichGuestProfile({ uid: userSnap.id, ...userSnap.data() });
-          }
-        } catch (fbErr) {
-          console.warn("Firestore getProfile failed, attempting local fallback profile", fbErr);
-        }
-      }
-    } else {
-      try {
-        const userRef = doc(db, 'users', userId);
-        const userSnap = await getDoc(userRef);
-        if (userSnap.exists()) {
-          return enrichGuestProfile({ uid: userSnap.id, ...userSnap.data() });
-        }
-      } catch (fbErr) {
-        console.warn("Firestore getProfile failed, attempting local fallback profile", fbErr);
-      }
-    }
-
-    // Try local storage local state backup
-    try {
-      const localProf = localStorage.getItem(`profile_${userId}`);
-      if (localProf) return enrichGuestProfile(JSON.parse(localProf));
-    } catch (e) {}
-
-    // Auto-create fallback profile for sandbox/iframe testing
-    const defaultProf = {
-      uid: userId || 'guest_bsmi_student',
-      email: 'guest@bsmi-anatomy.uz',
-      displayName: 'Mehmon Talaba',
-      photoURL: 'https://api.iconify.design/healthicons:user-outline.svg',
-      isAdmin: false,
-      role: 'user',
-      purchasedSemesters: isGuestFullAccess ? [1, 2, 3] : [],
-      isBlocked: false,
-      isGuest: isGuestFullAccess,
-      hasFullAccess: isGuestFullAccess
-    };
-
-    try {
-      localStorage.setItem(`profile_${userId}`, JSON.stringify(defaultProf));
-    } catch (e) {}
-
-    return enrichGuestProfile(defaultProf);
+    const profile = await readProfile(userId);
+    return profile ? {...profile, purchasedSemesters:semesters(profile)} : null;
   },
 
   // 10. STORAGE / UPLOADS
@@ -1878,3 +1715,125 @@ export const dbService = {
     }
   }
 };
+
+async function readPayment(userId: string, semesterId: number): Promise<any | null> {
+    if (userId === 'local_virtual_guest' || userId === 'guest_bsmi_student') return null;
+
+    if (isAppwriteEnabled() && appwriteDb) {
+      try {
+        const paymentId = `${userId}_${semesterId}`;
+        const data = await appwriteDb.getDocument(appwriteDatabaseId, 'payments', paymentId);
+        return mapAppwritePayment(data);
+      } catch (err) {
+        // Soft error, try Supabase or Firebase naturally
+      }
+    }
+
+    if (isSupabaseEnabled() && supabase) {
+      try {
+        const uniqueId = `${userId}_${semesterId}`;
+        const { data, error } = await supabase
+          .from('payments')
+          .select('*')
+          .eq('id', uniqueId)
+          .maybeSingle();
+        if (error && error.code !== 'PGRST116') throw error;
+        return data ? mapPayment(data) : null;
+      } catch (err) {
+        console.warn("Supabase getPayment failed, fallback to Firebase:", err);
+        supabaseFallbackActive = true;
+        try {
+          const paymentId = `${userId}_${semesterId}`;
+          const pSnap = await getDoc(doc(db, 'payments', paymentId));
+          if (pSnap.exists()) {
+            return { id: pSnap.id, ...pSnap.data() };
+          }
+        } catch (fbErr) {
+          console.warn("Firestore getPayment failed, using local fallback state", fbErr);
+        }
+      }
+    } else {
+      try {
+        const paymentId = `${userId}_${semesterId}`;
+        const pSnap = await getDoc(doc(db, 'payments', paymentId));
+        if (pSnap.exists()) {
+          return { id: pSnap.id, ...pSnap.data() };
+        }
+      } catch (fbErr) {
+        console.warn("Firestore getPayment failed, using local fallback state", fbErr);
+      }
+    }
+
+    return null;
+  }
+
+async function readProfile(userId: string): Promise<any | null> {
+    if (userId === 'local_virtual_guest' || userId === 'guest_bsmi_student') {
+      return { uid: userId, isGuest: true, isAdmin: false, role: 'user', purchasedSemesters: [] };
+    }
+
+    if (isAppwriteEnabled() && appwriteDb) {
+      try {
+        const data = await appwriteDb.getDocument(appwriteDatabaseId, 'profiles', userId);
+        return {
+          uid: data.$id,
+          email: data.email,
+          displayName: data.displayName || data.display_name,
+          photoURL: data.photoURL || data.photo_url,
+          isAdmin: data.isAdmin || data.is_admin,
+          expiryDate: data.expiryDate ?? data.expiry_date,
+          role: data.role,
+          purchasedSemesters: data.purchasedSemesters || data.purchased_semesters || [],
+          isBlocked: data.isBlocked || data.is_blocked
+        };
+      } catch (err) {
+        console.warn("Appwrite getProfile failed, trying Supabase...", err);
+      }
+    }
+
+    if (isSupabaseEnabled() && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+        if (error) throw error;
+        return data ? {
+          uid: data.id,
+          email: data.email,
+          displayName: data.display_name,
+          photoURL: data.photo_url,
+          isAdmin: data.is_admin,
+          expiryDate: data.expiry_date,
+          role: data.role,
+          purchasedSemesters: data.purchased_semesters || [],
+          isBlocked: data.is_blocked
+        } : null;
+      } catch (err) {
+        console.warn("Supabase getProfile failed, fallback to Firebase:", err);
+        supabaseFallbackActive = true;
+        try {
+          const userRef = doc(db, 'users', userId);
+          const userSnap = await getDoc(userRef);
+          if (userSnap.exists()) {
+            return { ...userSnap.data(), uid: userSnap.id };
+          }
+        } catch (fbErr) {
+          console.warn("Firestore getProfile failed, attempting local fallback profile", fbErr);
+        }
+      }
+    } else {
+      try {
+        const userRef = doc(db, 'users', userId);
+        const userSnap = await getDoc(userRef);
+        if (userSnap.exists()) {
+          return { ...userSnap.data(), uid: userSnap.id };
+        }
+      } catch (fbErr) {
+        console.warn("Firestore getProfile failed, attempting local fallback profile", fbErr);
+      }
+    }
+
+    return null;
+  }

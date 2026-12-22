@@ -1,14 +1,24 @@
+import {uploadAttempt} from './components/HistorySync';
+import StudyClock from './components/StudyClock';
+import {studentId} from './lib/study';
+import { semesters } from './lib/entitlements';
+import { checkAdminSession } from './lib/adminSession';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc, getDocFromServer, setDoc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
+import { doc, getDocFromServer, runTransaction, onSnapshot } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
 const Home = lazy(() => import('./pages/Home'));
 const Semester = lazy(() => import('./pages/Semester'));
 const TopicDetail = lazy(() => import('./pages/TopicDetail'));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
+const Teacher = lazy(() => import("./pages/Teacher"));
+const EyeAtlas = lazy(() => import('./pages/EyeAtlas'));
 const AnatomyModels = lazy(() => import('./pages/AnatomyModels'));
+const Student = lazy(() => import('./pages/Student'));
+const Midterm = lazy(() => import('./pages/Midterm'));
+const ClinicalCases = lazy(() => import("./pages/ClinicalCases"));
 const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const LatinGlossary = lazy(() => import('./pages/LatinGlossary'));
@@ -88,6 +98,7 @@ function LayoutWrapper({ children, isAdmin, user, handleAdminLogout }: any) {
       {!isAdminRoute && <Navbar isAdmin={isAdmin} user={user} onLogout={handleAdminLogout} />}
       <main className="flex-grow">
         {children}
+        <PomodoroTimer user={user} />
       </main>
       {!isAdminRoute && <AnnouncementBar />}
       {!isAdminRoute && <Footer />}
@@ -108,21 +119,25 @@ export default function App() {
   const [logoError, setLogoError] = useState(false);
   const [faceIdVerified, setFaceIdVerified] = useState<boolean>(false);
 
+  useEffect(()=>{
+    const uid=studentId(user);
+    if(!uid) return;
+    function save(event:Event){
+      const detail=(event as CustomEvent).detail;
+      if(uid && detail?.uid===uid) uploadAttempt(uid,detail.attempt);
+    }
+    window.addEventListener('bsmi-attempt',save);
+    return ()=>window.removeEventListener('bsmi-attempt',save);
+  },[user]);
+
   useEffect(() => {
     try {
       localStorage.removeItem('student_mode_active');
       localStorage.removeItem('anatomy_unlocked_semesters');
       localStorage.removeItem('virtualGuestUser');
       localStorage.removeItem('guestModeFullAccess');
-      // Clean any stale mock payment keys from localStorage
-      Object.keys(localStorage).forEach(key => {
-        if (key.startsWith('payment_') || key.startsWith('profile_')) {
-          localStorage.removeItem(key);
-        }
-      });
     } catch (e) {}
-    const isGuestSession = sessionStorage.getItem('guestModeFullAccess') === 'true';
-    setFaceIdVerified(isGuestSession || readFaceIdSession(user?.uid));
+    setFaceIdVerified(readFaceIdSession(user?.uid));
   }, [user?.uid]);
 
   useEffect(() => {
@@ -133,71 +148,46 @@ export default function App() {
       setLoading(false);
     }, 1200);
 
-    const checkLocalGuest = () => {
-      const localGuest = sessionStorage.getItem('virtualGuestUser');
-      const isGuestModeFull = sessionStorage.getItem('guestModeFullAccess') === 'true';
-      if (localGuest || isGuestModeFull) {
-        try {
-          const parsed = localGuest ? JSON.parse(localGuest) : {};
-          const guestObj = {
-            ...parsed,
-            uid: parsed.uid || 'guest_bsmi_student',
-            displayName: parsed.displayName || 'Mehmon Foydalanuvchi',
-            email: parsed.email || 'mehmon@bsmi.uz',
-            purchasedSemesters: [1, 2, 3],
-            isAdmin: false,
-            isGuest: true,
-            hasFullAccess: true,
-            role: 'user'
-          };
-          setUser(guestObj);
-          setIsAdmin(false);
-          setLoading(false);
-          setFaceIdVerified(true);
-          return true;
-        } catch (e) {}
-      }
-      return false;
-    };
-
-    const handleLocalAuth = () => {
-      checkLocalGuest();
-    };
-    window.addEventListener('local_auth_changed', handleLocalAuth);
-
-    if (checkLocalGuest()) {
-      return () => window.removeEventListener('local_auth_changed', handleLocalAuth);
-    }
-
+    let generation = 0;
+    sessionStorage.removeItem('virtualGuestUser');
+    sessionStorage.removeItem('guestModeFullAccess');
     let unsubscribeUserDoc: (() => void) | null = null;
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const epoch = ++generation;
+      const current = () => epoch === generation && auth.currentUser?.uid === firebaseUser?.uid;
+      setUser(null);
       // Clean up any existing Firestore listener
       if (unsubscribeUserDoc) {
         unsubscribeUserDoc();
         unsubscribeUserDoc = null;
       }
 
-      if (checkLocalGuest()) {
+      if (firebaseUser?.isAnonymous) {
+        setIsAdmin(false);
+        setLoading(false);
         return;
       }
-
-      const savedAdminToken = sessionStorage.getItem('adminToken');
-      setIsAdmin(!!savedAdminToken);
+      setIsAdmin(false);
+      if (sessionStorage.getItem('adminToken')) {
+        checkAdminSession()
+          .then(valid => { if (current() && valid && sessionStorage.getItem('adminToken')) setIsAdmin(true); })
+          .catch(() => console.warn('Admin sessiyasini tekshirib bo‘lmadi'));
+      }
 
       if (firebaseUser) {
         const userRef = doc(db, 'users', firebaseUser.uid);
         
         // Listen to the user's Firestore document in real-time
         unsubscribeUserDoc = onSnapshot(userRef, async (docSnap) => {
-          const isGuestModeFull = sessionStorage.getItem('guestModeFullAccess') === 'true';
+          if (!current()) return;
           const adminEmail = "asadbekistamov99@gmail.com";
-          const isActuallyAdminEmail = firebaseUser?.email?.toLowerCase() === adminEmail;
+          const isActuallyAdminEmail = firebaseUser.emailVerified && firebaseUser?.email?.toLowerCase() === adminEmail;
 
           if (!docSnap.exists()) {
             const initialProfile = {
-              email: firebaseUser.email || 'demo@bsmi.uz',
-              displayName: firebaseUser.displayName || (firebaseUser.isAnonymous ? 'Demo Talaba' : 'Foydalanuvchi'),
+              email: firebaseUser.email || '',
+              displayName: firebaseUser.displayName || 'Talaba',
               photoURL: firebaseUser.photoURL || 'https://api.iconify.design/healthicons:user-outline.svg',
               createdAt: new Date(),
               isAdmin: isActuallyAdminEmail,
@@ -207,33 +197,31 @@ export default function App() {
               role: isActuallyAdminEmail ? 'admin' : 'user'
             };
             try {
-              await setDoc(userRef, initialProfile);
-              setUser({
-                uid: firebaseUser.uid,
-                isAnonymous: firebaseUser.isAnonymous,
-                isGuest: isGuestModeFull,
-                ...initialProfile,
-                purchasedSemesters: isGuestModeFull ? [1, 2, 3] : initialProfile.purchasedSemesters
+              // Another tab can finish registration before this snapshot arrives.
+              // Let the live snapshot publish the final profile.
+              await runTransaction(db, async tx => {
+                const existing = await tx.get(userRef);
+                if (current() && !existing.exists()) tx.set(userRef, initialProfile);
               });
             } catch (err) {
+              if(current()) setUser(firebaseUser);
               console.error("Error setting initial profile:", err);
             }
           } else {
             const dbData = docSnap.data();
-            const existingPurchased = (dbData.purchasedSemesters || []).map(Number);
-            const finalPurchased = isGuestModeFull
-              ? Array.from(new Set([...existingPurchased, 1, 2, 3]))
-              : existingPurchased;
+            const existingPurchased = semesters(dbData);
             setUser({
+              ...dbData,
+              isAdmin: !!isActuallyAdminEmail,
               uid: firebaseUser.uid,
               isAnonymous: firebaseUser.isAnonymous,
-              isGuest: isGuestModeFull,
-              ...dbData,
-              purchasedSemesters: finalPurchased
+              isGuest: false,
+              purchasedSemesters: existingPurchased
             });
           }
-          setLoading(false);
+          if (current()) setLoading(false);
         }, (error) => {
+          if (!current()) return;
           console.error("Error listening to user document:", error);
           setUser(firebaseUser);
           setLoading(false);
@@ -245,12 +233,13 @@ export default function App() {
     });
 
     return () => {
+      generation++;
       window.clearTimeout(authFallbackTimer);
       unsubscribe();
       if (unsubscribeUserDoc) {
         unsubscribeUserDoc();
       }
-      window.removeEventListener('local_auth_changed', handleLocalAuth);
+
     };
   }, []);
 
@@ -261,8 +250,11 @@ export default function App() {
 
   const handleAdminLogout = async () => {
     try {
+      setIsAdmin(false);
+      const logout = fetch('/api/admin/logout', { method: 'POST' }).catch(() => null);
       clearFaceIdSession(user?.uid);
       await signOut(auth);
+      if (!(await logout)?.ok) alert('Server sessiyasi yopilmadi. Brauzer cookie fayllarini tozalang.');
       sessionStorage.removeItem('adminToken');
       sessionStorage.removeItem('virtualGuestUser');
       sessionStorage.removeItem('guestModeFullAccess');
@@ -402,30 +394,31 @@ export default function App() {
     );
   }
 
+  if(user?.isBlocked && !isAdmin) return <main className="p-8 text-center">
+    <h1 className="text-2xl font-bold">Hisob bloklangan</h1>
+    <p>Ruxsatni tiklash uchun administratorga murojaat qiling.</p>
+    <button className="p-4 underline" onClick={()=>signOut(auth)}>Hisobdan chiqish</button>
+  </main>;
+
   // Global kill switch: Admin → Tizim Sozlamalari → Modulni Boshqarish → "Face ID".
   // Lets the administrator keep students working while the AI provider / billing
   // is being fixed. Missing setting = enabled (fail-safe default).
   const faceIdFeatureEnabled = settings?.features?.enableFaceId !== false;
-
-  const isGuestActive =
-    Boolean(user?.isGuest) ||
-    (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('guestModeFullAccess') === 'true');
 
   const needsFaceVerification = 
     faceIdFeatureEnabled &&
     user && 
     !isAdmin &&
     !user.isAnonymous && 
-    !isGuestActive &&
     (!user.faceIdEnrolled || !faceIdVerified);
 
   return (
     <HelmetProvider>
       <BrowserRouter>
         <ShortcutHandler />
+        <StudyClock uid={studentId(user)} />
         <ActivityTracker user={user} />
         <DailyRevisionReminder user={user} />
-        <PomodoroTimer user={user} />
         {needsFaceVerification && (
           <BiometricFaceGate 
             user={user} 
@@ -441,17 +434,26 @@ export default function App() {
               <Route path="/" element={<Home isAdmin={isAdmin} user={user} />} />
               <Route path="/semester/:id" element={<Semester isAdmin={isAdmin} user={user} />} />
               <Route path="/topic/:id" element={<TopicDetail isAdmin={isAdmin} user={user} />} />
-              <Route path="/quiz/:topicId" element={<QuizPage isAdmin={isAdmin} user={user} />} />
+              <Route path="/quiz/:topicId" element={<QuizPage key={studentId(user)||'guest'} isAdmin={isAdmin} user={user} />} />
               <Route path="/atlas" element={<AtlasRedirect />} />
-              <Route path="/models" element={<AnatomyModels isAdmin={isAdmin} user={user} />} />
+              <Route path="/models/eye" element={<EyeAtlas />} />
+              <Route path="/models" element={<AnatomyModels key={studentId(user)||"guest"} isAdmin={isAdmin} user={user} />} />
               <Route path="/latin-glossary" element={<LatinGlossary isAdmin={isAdmin} user={user} />} />
               <Route path="/pin-quiz" element={<Navigate to="/models" replace />} />
               <Route path="/leaderboard" element={<LeaderboardPage user={user} />} />
               <Route path="/skelet-mashq" element={<BoneTyping />} />
-              <Route path="/ai-assistant" element={<AiAssistant user={user} />} />
+              <Route path="/teacher" element={<Teacher key={studentId(user)||"guest"} uid={studentId(user)||undefined} />} />
+              <Route path="/student" element={<Student key={studentId(user)||'guest'} user={user} />} />
+              <Route path="/midterm" element={<Midterm key={studentId(user)||'guest'} user={user} isAdmin={isAdmin} />} />
+              <Route path="/cases" element={<ClinicalCases key={studentId(user)||"guest"} uid={studentId(user)} />} />
+              <Route path="/ai-assistant" element={<AiAssistant isAdmin={isAdmin} user={user} />} />
               <Route path="/presentation" element={<Presentation user={user} isAdmin={isAdmin} />} />
               <Route path="/admin/login" element={!isAdmin ? <AdminLogin onLogin={handleAdminLogin} /> : <Navigate to="/admin" />} />
               <Route path="/admin/*" element={isAdmin ? <AdminDashboard onLogout={handleAdminLogout} /> : <Navigate to="/admin/login" />} />
+              <Route path="*" element={<section className="p-12 text-center">
+                <h1 className="text-2xl font-bold mb-4">Sahifa topilmadi</h1>
+                <a className="underline" href="/">Bosh sahifaga qaytish</a>
+              </section>} />
             </Routes>
             </Suspense>
           </ErrorBoundary>

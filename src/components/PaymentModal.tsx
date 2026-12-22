@@ -116,7 +116,6 @@ export default function PaymentModal({ semesterId, user, onClose, onSuccess }: P
         status: 'pending',
         paymentMethod: method === 'local' ? 'uzcard_humo' : 'visa',
         createdAt: serverTimestamp(),
-        cardUsed: cardDetails.number,
         updatedAt: serverTimestamp()
       };
 

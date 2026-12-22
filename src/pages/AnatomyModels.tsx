@@ -1,5 +1,8 @@
+import { TOPIC_MODEL_MAP } from '../data/topicModelMap';
+const normalizeTerm = (text:string) => text.normalize('NFKC').toLowerCase().replace(/['‘’ʻʼ]/g, '').trim();
+import { semesters, isCurrent } from '../lib/entitlements';
 import { useMemo, useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, X, Box, Heart, Activity, Zap, GitBranch, Bone, Layers, Maximize2,
@@ -98,7 +101,7 @@ const emptyModel = (): AnatomyModel => ({
 
 export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?: boolean; user?: any }) {
   const { language } = useLanguage();
-  const isAdmin = isAdminProp ?? !!sessionStorage.getItem('adminToken') ?? !!localStorage.getItem('adminToken');
+  const isAdmin = isAdminProp === true;
   const lang = language as 'uz' | 'ru' | 'en';
 
   const [searchParams] = useSearchParams();
@@ -113,84 +116,39 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
   const [dbLoading, setDbLoading] = useState(true);
 
   // Obunani tekshirish holatlari
-  const [isSubscribed, setIsSubscribed] = useState<boolean>(() => {
-    if (isAdmin || user?.isAdmin) return true;
-    if (user?.purchasedSemesters && Array.isArray(user.purchasedSemesters) && user.purchasedSemesters.length > 0) return true;
-    return false;
-  });
-  const [isPending, setIsPending] = useState<boolean>(false);
-  const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
-  const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
-
-  // Foydalanuvchi obunasini sinchkovlik bilan tekshirish
-  const verifySubscription = async () => {
-    if (isAdmin || user?.isAdmin) {
-      setIsSubscribed(true);
-      setIsPending(false);
-      return;
-    }
-    if (!user) {
-      setIsSubscribed(false);
-      setIsPending(false);
-      return;
-    }
-
-    try {
-      // 1. Foydalanuvchi profilini tekshirish
-      const profile = await dbService.getProfile(user.uid);
-      if (profile) {
-        if (profile.role === 'admin' || profile.isAdmin) {
-          setIsSubscribed(true);
-          setIsPending(false);
-          return;
-        }
-        if (profile.purchasedSemesters && profile.purchasedSemesters.length > 0) {
-          setIsSubscribed(true);
-          setIsPending(false);
-          return;
-        }
-        if (profile.expiryDate) {
-          let exp: Date | null = null;
-          if (typeof profile.expiryDate.toDate === 'function') {
-            exp = profile.expiryDate.toDate();
-          } else if (profile.expiryDate.seconds !== undefined) {
-            exp = new Date(profile.expiryDate.seconds * 1000);
-          } else {
-            exp = new Date(profile.expiryDate);
-          }
-          if (exp && exp > new Date()) {
-            setIsSubscribed(true);
-            setIsPending(false);
-            return;
-          }
-        }
-      }
-
-      // 2. To'lov yozuvlarini tekshirish (99: 3D Atlas, 1, 2, 3: Semestrlar)
-      let pendingFound = false;
-      for (const semId of [99, 1, 2, 3]) {
-        const payment = await dbService.getPayment(user.uid, semId);
-        if (payment) {
-          if (payment.status === 'completed' || payment.status === 'approved') {
-            setIsSubscribed(true);
-            setIsPending(false);
-            return;
-          } else if (payment.status === 'pending') {
-            pendingFound = true;
-          }
-        }
-      }
-
-      setIsSubscribed(false);
-      setIsPending(pendingFound);
-    } catch (e) {
-      console.error("3D model obunasini tekshirishda xatolik:", e);
-    }
-  };
-
+  const [revision, refresh] = useState(0);
+  const [isPending, setIsPending] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  // The profile listener owns entitlements. Payment history can only show a pending request.
+  const isSubscribed = isAdmin || semesters(user).length > 0;
   useEffect(() => {
-    verifySubscription();
-  }, [user, isAdmin]);
+    if (isAdmin || !isSubscribed || user?.expiryDate == null) return;
+    const check = () => { if (!isCurrent(user)) refresh(n => n + 1); };
+    const timer = window.setInterval(check, 1000);
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [isAdmin, isSubscribed, user]);
+  useEffect(() => {
+    let active = true;
+    setIsPending(false);
+    if (!user?.uid || !isCurrent(user) || isSubscribed) return;
+    async function checkPending() {
+      for (const semester of [99, 1, 2, 3]) {
+        const payment = await dbService.getPayment(user.uid, semester);
+        if (!active) return;
+        if (payment?.status === 'pending') {
+          setIsPending(true);
+          return;
+        }
+      }
+    }
+    checkPending().catch(() => { if (active) console.warn('To‘lov holati olinmadi'); });
+    return () => { active = false; };
+  }, [user, isSubscribed, revision]);
 
   const handleRequireSubscription = () => {
     if (!user) {
@@ -229,7 +187,7 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
   useEffect(() => {
     const rawId = searchParams.get('model');
     if (rawId && allModels.length > 0) {
-      const targetId = decodeURIComponent(rawId).trim();
+      const targetId = rawId.trim();
       const found = allModels.find(
         (m) => m.id === targetId || m.id.toLowerCase() === targetId.toLowerCase()
       );
@@ -242,20 +200,22 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
 
   // Filtrlash
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeTerm(search);
     return allModels.filter((m) => {
       if (activeSystem !== 'all' && m.system !== activeSystem) return false;
       if (activeRegion !== 'all' && m.region !== activeRegion) return false;
-      if (topicFilter && !m.topicIds?.includes(topicFilter)) return false;
+      if (topicFilter && !m.topicIds?.includes(topicFilter) && !TOPIC_MODEL_MAP[topicFilter]?.includes?.(m.id)) return false;
       if (!q) return true;
       const hay = [
         tr(m.title), m.title?.uz, m.title?.ru, m.title?.en,
-        tr(m.description), (m.tags || []).join(' '), m.author, m.source,
+        ...Object.values(m.description || {}),
+        ...(m.pins || []).flatMap(p => [p.latinName,p.uzbekName,p.russianName,p.englishName]),
+        (m.tags || []).join(' '), m.author, m.source,
       ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      return hay.includes(q);
+      return normalizeTerm(hay).includes(q);
     });
   }, [allModels, search, activeSystem, activeRegion, topicFilter, lang]);
 
@@ -289,7 +249,7 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
   // Anatomy3DSuite uchun entry shakliga o'tkazish
   const toSuiteEntry = (m: AnatomyModel) => ({
     id: m.id,
-    latinName: m.title.en || m.title.uz,
+    latinName: "",
     uzbekName: m.title.uz,
     russianName: m.title.ru,
     englishName: m.title.en,
@@ -323,6 +283,9 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
           <h1 className="text-3xl sm:text-5xl font-black tracking-tighter leading-none">{T.title}</h1>
           <p className="text-white/60 text-sm sm:text-base font-semibold mt-4 max-w-2xl leading-relaxed">{T.desc}</p>
 
+          <Link to="/models/eye" className="inline-flex mt-5 rounded-xl px-4 py-3 bg-teal-200 text-slate-950 font-bold">
+            {lang === 'uz' ? 'Bepul 3D • Ko‘z kesimi' : lang === 'ru' ? 'Бесплатно • Глаз в разрезе' : 'Free 3D • Eye section'} →
+          </Link>
           {/* Search */}
           <div className="mt-8 relative max-w-xl">
             <Search className="w-5 h-5 text-white/40 absolute left-4 top-1/2 -translate-y-1/2" />
@@ -514,8 +477,7 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
           onClose={() => setShowPaymentModal(false)}
           onSuccess={() => {
             setShowPaymentModal(false);
-            setIsSubscribed(true);
-            verifySubscription();
+            refresh(n => n + 1);
           }}
         />
       )}
@@ -528,7 +490,7 @@ export default function AnatomyModels({ isAdmin: isAdminProp, user }: { isAdmin?
             onClose={() => setShowAuthModal(false)}
             onSuccessLogin={() => {
               setShowAuthModal(false);
-              verifySubscription();
+              refresh(n => n + 1);
               setShowPaymentModal(true);
             }}
           />

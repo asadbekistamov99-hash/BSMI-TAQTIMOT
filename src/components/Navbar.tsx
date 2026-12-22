@@ -1,8 +1,9 @@
+import { LogIn } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X, BookOpen, Microscope, LogOut, User as UserIcon, ChevronDown, Sparkles, Globe, Award, FileText, Trash2, Download, Wifi, WifiOff, RefreshCw, Box, Video, Trophy, Target, ShieldCheck, Layers } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
-import { auth, googleProvider, robustSignInAnonymously, reconnectFirestore } from '../lib/firebase';
+import { auth, googleProvider, reconnectFirestore } from '../lib/firebase';
 import { clearFaceIdSession } from '../lib/faceIdSession';
 import { useSettings } from '../hooks/useSettings';
 import { useLanguage } from '../hooks/useLanguage';
@@ -216,6 +217,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
       const quizKey = `anatomy_quiz_history_${user.uid}`;
       localStorage.removeItem(completedKey);
       localStorage.removeItem(quizKey);
+      localStorage.removeItem("bsmi_study_ms_"+user.uid);
       setCompletedTopics([]);
       setQuizHistory([]);
     }
@@ -332,8 +334,8 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
     const docLogoUrl = settings?.logoUrl || "https://api.iconify.design/healthicons:anatomy-outline.svg?color=38bdf8";
     const docSiteName = settings?.siteName || "BSMI Anatomy";
     const docTagline = settings?.tagline || "Virtual Study Workspace";
-    const docUserName = user.displayName || 'Demo Talaba';
-    const docUserEmail = user.email || 'demo@bsmi.uz';
+    const docUserName = user.displayName || 'Talaba';
+    const docUserEmail = user.email || '';
     const docUserUid = user.uid;
 
     printWindow.document.write(`
@@ -672,8 +674,8 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
   return (
     <nav className="bg-white border-b border-brand-border sticky top-0 z-50 shadow-sm">
       <div className="max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16">
-          <div className="flex items-center gap-4 lg:gap-6">
+        <div className="flex justify-between min-h-16 gap-2">
+          <div className="flex items-center gap-4 xl:shrink-0">
             <Link to="/" className="flex items-center space-x-3">
               <div className="w-12 h-12 flex items-center justify-center p-1 overflow-hidden rounded-full border-2 border-brand-accent bg-white shadow-lg">
                 <img 
@@ -696,7 +698,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             </Link>
 
             {/* Elegant Dropdown Language Selector */}
-            <div className="hidden lg:block relative text-left lg:-ml-2.5" id="lang-menu">
+            <div className="hidden xl:block relative text-left xl:-ml-2.5" id="lang-menu">
               <button
                 onClick={() => setIsLangOpen(!isLangOpen)}
                 className="w-10 h-10 flex items-center justify-center bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition-all font-black text-sm shadow-sm hover:scale-105 active:scale-95"
@@ -745,12 +747,12 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             </div>
           </div>
 
-          <div className="hidden lg:flex items-center gap-2.5 xl:gap-4">
+          <div className="hidden xl:flex flex-wrap min-w-0 justify-end items-center gap-1.5 2xl:gap-2 py-2">
             {/* Combined Semesters Dropdown */}
             <div className="relative text-left" id="semesters-dropdown-menu">
               <button
                 onClick={() => setIsSemestersOpen(!isSemestersOpen)}
-                className={`text-xs xl:text-sm font-black transition-all tracking-tight flex items-center gap-1.5 px-3 py-2 rounded-xl border ${
+                className={`text-xs 2xl:text-sm font-black transition-all tracking-tight flex items-center gap-1.5 px-3 py-2 rounded-xl border ${
                   location.pathname.startsWith('/semester/') 
                     ? 'text-brand-primary bg-brand-accent/15 border-brand-accent shadow-sm' 
                     : 'text-brand-primary hover:text-brand-accent bg-slate-50 hover:bg-slate-100 border-slate-200'
@@ -833,7 +835,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             {/* LUG'AT (Glossary) */}
             <Link 
               to="/latin-glossary" 
-              className={`text-xs xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
+              className={`text-xs 2xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 2xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
                 location.pathname === '/latin-glossary'
                   ? 'bg-emerald-100/90 border-emerald-300 text-emerald-800'
                   : 'bg-emerald-50 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100/80 hover:border-emerald-300 hover:text-emerald-800'
@@ -846,7 +848,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
 
             <Link
               to="/skelet-mashq"
-              className={`text-xs xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
+              className={`text-xs 2xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 2xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
                 location.pathname === '/skelet-mashq'
                   ? 'bg-sky-100/90 border-sky-300 text-sky-800'
                   : 'bg-sky-50 border-sky-200/80 text-sky-700 hover:bg-sky-100/80 hover:border-sky-300 hover:text-sky-800'
@@ -857,9 +859,11 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               <span>SKELET MASHQI</span>
             </Link>
 
+            <Link to="/student" onClick={()=>setIsOpen(false)} className="px-3 py-2 text-sm text-teal-900 font-bold rounded-xl bg-teal-100">{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
+            <Link to="/cases" onClick={() => setIsOpen(false)} className="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800 whitespace-nowrap">{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
             <Link 
               to="/ai-assistant" 
-              className={`text-xs xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
+              className={`text-xs 2xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 2xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
                 location.pathname === '/ai-assistant'
                   ? 'bg-indigo-100/90 border-indigo-300 text-indigo-800'
                   : 'bg-indigo-50 border-indigo-200/80 text-indigo-600 hover:bg-indigo-100/80 hover:border-indigo-300 hover:text-indigo-700'
@@ -871,7 +875,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
 
             <Link 
               to="/presentation" 
-              className={`text-xs xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
+              className={`text-xs 2xl:text-sm font-black transition-all flex items-center gap-1.5 px-2.5 py-1.5 2xl:px-3 xl:py-2 rounded-xl border tracking-tight whitespace-nowrap shadow-sm ${
                 location.pathname === '/presentation'
                   ? 'bg-rose-100/90 border-rose-300 text-rose-800'
                   : 'bg-rose-50 border-rose-200/80 text-rose-600 hover:bg-rose-100/80 hover:border-rose-300 hover:text-rose-700'
@@ -883,7 +887,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
 
             <GlobalSearch />
             
-            <div className="flex items-center gap-3 xl:gap-4 border-l border-brand-border pl-4 xl:pl-6">
+            <div className="flex items-center gap-3 xl:gap-4 border-l border-brand-border pl-4 2xl:pl-6">
               {/* Connection Status Indicator */}
               {!isOnline ? (
                 <button 
@@ -928,7 +932,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
                     disabled={isLoggingIn}
                     className="flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2 bg-brand-primary text-white rounded-xl text-[11px] xl:text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all shadow-lg shadow-brand-primary/10 disabled:opacity-50 disabled:cursor-wait whitespace-nowrap"
                   >
-                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" className="w-3.5 h-3.5" />
+                    <LogIn size={15} aria-hidden="true" />
                     {isLoggingIn ? '...' : t('nav.login')}
                   </button>
                 </div>
@@ -936,7 +940,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             </div>
           </div>
 
-          <div className="lg:hidden flex items-center gap-4">
+          <div className="xl:hidden flex items-center gap-3">
             {/* Small screen language switcher triggers inside simple mobile navbar */}
             <div className="relative text-left">
               <button
@@ -997,7 +1001,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
 
       {/* Mobile menu */}
       {isOpen && (
-        <div className="lg:hidden bg-white border-b border-slate-200 py-4 px-4 space-y-4">
+        <div className="xl:hidden bg-white border-b border-slate-200 py-4 px-4 space-y-4">
           {!isOnline ? (
             <button 
               onClick={handleManualReconnect}
@@ -1091,6 +1095,8 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
             <Target className="w-4 h-4 text-sky-600 shrink-0" />
             <span>Skelet mashqi</span>
           </Link>
+          <Link to="/student" onClick={()=>setIsOpen(false)} className="px-3 py-2 text-sm text-teal-900 font-bold rounded-xl bg-teal-100">{language==='ru'?'Кабинет':language==='en'?'Progress':'Kabinet'}</Link>
+            <Link to="/cases" onClick={() => setIsOpen(false)} className="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800 whitespace-nowrap">{language === 'ru' ? 'Кейсы' : language === 'en' ? 'Cases' : 'Klinik mashq'}</Link>
           <Link 
             to="/ai-assistant" 
             onClick={() => setIsOpen(false)} 
@@ -1144,7 +1150,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
                   disabled={isLoggingIn}
                   className="w-full py-3 bg-brand-primary text-white rounded-xl font-black uppercase text-xs tracking-widest shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" className="w-4 h-4 bg-white rounded-full p-0.5" />
+                  <LogIn size={15} aria-hidden="true" />
                   {isLoggingIn ? 'KIRISH...' : 'Google orqali kirish'}
                 </button>
               </div>
@@ -1263,6 +1269,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               <X className="w-4 h-4" />
             </button>
 
+            <Link to="/student" onClick={()=>setIsProfileOpen(false)} className="inline-block m-5 text-teal-800 font-bold">Talaba kabineti →</Link>
             {/* Profile Header */}
             <div className="flex flex-col sm:flex-row items-center gap-5 border-b border-slate-100 pb-6 mb-6">
               <div className="w-16 h-16 rounded-full overflow-hidden bg-brand-bg border border-brand-border flex items-center justify-center">
@@ -1274,13 +1281,13 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               </div>
               <div className="text-center sm:text-left flex-grow">
                 <h3 className="text-xl font-black text-slate-800 tracking-tight leading-none uppercase">
-                  {user.displayName || 'Demo Talaba'}
+                  {user.displayName || 'Talaba'}
                 </h3>
                 <p className="text-slate-400 text-xs font-semibold mt-1.5 lowercase">
-                  {user.email || 'demo@bsmi.uz'}
+                  {user.email || ''}
                 </p>
                 <span className="inline-block mt-2 px-2.5 py-0.5 bg-brand-bg text-[#0ea5e9] border border-brand-border rounded-full text-[10px] font-black uppercase tracking-wider">
-                  {user.isAnonymous ? 'Demo Account' : 'Verified Student'}
+                  {'Talaba hisobi'}
                 </span>
               </div>
               

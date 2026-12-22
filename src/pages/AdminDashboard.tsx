@@ -1,6 +1,11 @@
+import {registrations,revenueByCurrency} from '../lib/adminMetrics';
+import TeacherAccess from '../components/TeacherAccess';
+import CaseResults from '../components/CaseResults';
+import { paymentDecision } from '../lib/paymentDecision';
+import { checkAdminSession } from '../lib/adminSession';
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, getDocs, getDoc, query, orderBy, deleteDoc, doc, addDoc, updateDoc, where, setDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { db, auth, storage, handleFirestoreError, OperationType, googleProvider, robustSignInAnonymously } from '../lib/firebase';
+import { collection, getDocs, getDoc, query, orderBy, deleteDoc, doc, addDoc, updateDoc, where, setDoc, writeBatch, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { db, auth, storage, handleFirestoreError, OperationType, googleProvider } from '../lib/firebase';
 import { dbService, isSupabaseEnabled, isAppwriteEnabled } from '../lib/dbService';
 import { supabase, isSupabaseConfigured, supabaseUrl, supabaseAnonKey } from '../lib/supabase';
 import { isAppwriteConfigured, appwriteDatabaseId } from '../lib/appwrite';
@@ -8,7 +13,6 @@ import { onAuthStateChanged, signOut, signInWithPopup } from 'firebase/auth';
 import { Topic, Quiz, AtlasEntry, UserPayment, Announcement, MidtermFile, Semester } from '../types';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
 import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
-import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from '../data/trigeminalNervePdfContent';
 import { deduplicateAndMergeTopics, cleanupFirestoreDuplicateTopics } from '../lib/topicDeduplication';
 import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
 import bsmiLogo from '../assets/images/bsmi.webp';
@@ -210,7 +214,7 @@ const getSafeAdminTitle = (title: any): string => {
   return String(title);
 };
 
-type Tab = 'dashboard' | 'users' | 'payments' | 'topics' | 'presentations' | 'control_questions' | 'semesters' | 'content' | 'latin' | 'atlas' | 'models' | 'videos' | 'quizzes' | 'midterm' | 'ai' | 'languages' | 'notifications' | 'settings' | 'design' | 'logs' | 'backup' | 'analytics' | 'support' | 'help' | 'biometric_audit';
+type Tab = 'case_results' | 'dashboard' | 'users' | 'payments' | 'topics' | 'presentations' | 'control_questions' | 'semesters' | 'content' | 'latin' | 'atlas' | 'models' | 'videos' | 'quizzes' | 'midterm' | 'ai' | 'languages' | 'notifications' | 'settings' | 'design' | 'logs' | 'backup' | 'analytics' | 'support' | 'help' | 'biometric_audit';
 
 function ConnectionStatus() {
   const [status, setStatus] = useState({ 
@@ -277,7 +281,7 @@ function ConnectionStatus() {
             if (error) {
               if (error.message.includes('not found') || error.message.includes('does not exist')) {
                 // Try the configured presentations bucket
-                const { error: pError } = await supabase.storage.from('taqdimotlar').list('', { limit: 1 });
+                const { error: pError } = await supabase.storage.from('presentations').list('', { limit: 1 });
                 if (!pError) {
                   storageStatus = 'connected';
                 } else {
@@ -800,20 +804,20 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
     // Check for standard Firebase auth
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setAuthUser(user);
-      setAuthLoading(false);
+
     });
     
-    // Check for legacy password auth as fallback for UI access
-    const adminToken = localStorage.getItem('adminToken');
-    if (adminToken && adminToken.startsWith('mock-admin-token-')) {
-      setIsLegacyAdmin(true);
-    }
+    checkAdminSession()
+      .then(setIsLegacyAdmin)
+      .catch(() => setIsLegacyAdmin(false))
+      .finally(() => setAuthLoading(false));
 
     return () => unsubscribe();
   }, []);
 
   const sidebarItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+    { id: 'case_results', label: 'Klinik natijalar', icon: <BarChart3 size={20} /> },
     { id: 'analytics', label: 'Analitika (Statistika)', icon: <BarChart3 size={20} /> },
     { id: 'users', label: 'Foydalanuvchilar', icon: <UserIcon size={20} /> },
     { id: 'biometric_audit', label: 'Biometriya Audit', icon: <Fingerprint size={20} /> },
@@ -867,9 +871,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
     );
   }
 
-  // Allow either Primary Admin Google Email OR Legacy Password Auth
-  const isPrimaryAdmin = authUser?.email?.toLowerCase() === "asadbekistamov99@gmail.com";
-  const isAuthorized = isPrimaryAdmin || isLegacyAdmin;
+  // Both login methods must establish a verified server session.
+  const isAuthorized = isLegacyAdmin;
 
   if (!isAuthorized) {
     return (
@@ -1137,6 +1140,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
               transition={{ duration: 0.3, ease: "easeOut" }}
             >
               {activeTab === 'dashboard' && <DashboardOverview setActiveTab={setActiveTab} authUser={authUser} lang={lang} setLang={setLang} />}
+              {activeTab === 'case_results' && <>{authUser && !authUser.isAnonymous && <TeacherAccess/>}<CaseResults key={authUser?.uid} signedIn={!!authUser && !authUser.isAnonymous} /></>}
               {activeTab === 'analytics' && <AnalyticsDashboard />}
               {activeTab === 'users' && <UserManager searchQuery={searchQuery} requestConfirm={requestConfirm} />}
               {activeTab === 'biometric_audit' && <BiometricAuditManager searchQuery={searchQuery} requestConfirm={requestConfirm} />}
@@ -1205,15 +1209,21 @@ function ActionButton({ icon, label, onClick, color }: any) {
 
 // --- Dashboard Overview ---
 
-const chartData = [
-  { name: '1 May', value: 4000000 },
-  { name: '5 May', value: 3000000 },
-  { name: '10 May', value: 5000000 },
-  { name: '15 May', value: 4500000 },
-  { name: '20 May', value: 6500000 },
-  { name: '25 May', value: 5500000 },
-  { name: '31 May', value: 8500000 },
-];
+function AIActivity(){
+  const [count,setCount]=useState<number|null>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/performance-metrics',{signal:controller.signal,cache:'no-store'})
+      .then(res=>{if(!res.ok) throw new Error();return res.json()})
+      .then(data=>setCount(data.totalRequests)).catch(()=>{if(!controller.signal.aborted)setCount(null)});
+    return ()=>controller.abort();
+  },[]);
+  return <div className="lg:col-span-4 bg-white p-8 rounded-3xl">
+    <h3 className="font-bold">AI so‘rovlari</h3>
+    <p className="text-3xl my-4">{count===undefined?'Yuklanmoqda…':count??'Ma’lumot olinmadi'}</p>
+    <p>Shu server jarayonida qayd etilgan so‘nggi 200 tagacha so‘rov.</p>
+  </div>;
+}
 
 function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiveTab: (t: Tab) => void, authUser: any, lang: string, setLang: (l: string) => void }) {
   const [stats, setStats] = useState({
@@ -1228,48 +1238,20 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
   const [recentPayments, setRecentPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [dbError, setDbError] = useState<string | null>(null);
-
+  const [chartData,setChart]=useState<{name:string;value:number}[]>([]);
   const fetchStats = async () => {
     setLoading(true);
     setDbError(null);
     try {
-      const adminEmail = "asadbekistamov99@gmail.com";
-      const isActuallyAdmin = auth.currentUser?.email?.toLowerCase() === adminEmail;
-
-      // Topics are usually public, so fetch them first
-      let topics: any[] = [];
-      try {
-        const tSnap = await getDocs(collection(db, 'topics'));
-        topics = tSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      } catch (e) {
-        console.warn("Topics fetch failed", e);
-      }
-
-      // Users and Payments are restricted to authenticated admins
-      let users: any[] = [];
-      let payments: any[] = [];
-      
-      if (isActuallyAdmin) {
-        try {
-          const uSnap = await getDocs(collection(db, 'users'));
-          users = uSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        } catch (e: any) {
-          console.warn("Users access denied", e);
-        }
-
-        try {
-          const pSnap = await getDocs(collection(db, 'payments'));
-          payments = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        } catch (e: any) {
-          console.warn("Payments access denied", e);
-        }
-      } else {
-        console.log("Logged in but not as primary admin email, stats will be empty.");
-      }
-      
-      const revenue = payments
-        .filter((p: any) => p.status === 'completed' || p.status === 'approved')
-        .reduce((sum, p: any) => sum + (Number(p.amount) || 0), 0);
+      if(!auth.currentUser || auth.currentUser.isAnonymous) throw new Error('Hisobot uchun Firebase admin hisobiga kiring.');
+      const [topics,users,payments]=await Promise.all(['topics','users','payments'].map(async name=>{
+        const snap=await getDocs(collection(db,name));
+        if(snap.metadata.fromCache) throw new Error('Serverdan ma’lumot olinmadi.');
+        return snap.docs.map((d):any=>({...d.data(),id:d.id}));
+      }));
+      const {totals,chart}=revenueByCurrency(payments);
+      setChart(chart);
+      const revenue=totals.UZS??0;
       
       const pending = payments.filter((p: any) => p.status === 'pending').length;
       const approved = payments.filter((p: any) => p.status === 'completed' || p.status === 'approved').length;
@@ -1300,10 +1282,12 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
 
   useEffect(() => {
     fetchStats();
-  }, []);
+  }, [authUser?.uid]);
 
+  if(dbError) return <div role="alert" className="bg-white p-6 rounded-xl">Statistika olinmadi. Firebase admin hisobi va ulanishni tekshiring.
+    <button className="underline p-3" onClick={fetchStats}>Qayta tekshirish</button></div>;
   const pieData = [
-    { name: 'Approved', value: stats.approved || 1, color: '#10B981' },
+    { name: 'Approved', value: stats.approved, color: '#10B981' },
     { name: 'Pending', value: stats.pending || 0, color: '#F59E0B' },
     { name: 'Rejected', value: stats.rejected || 0, color: '#EF4444' },
   ];
@@ -1334,7 +1318,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
           icon={<Users className="w-6 h-6" />} 
           label="Foydalanuvchilar" 
           value={stats.users.toString()} 
-          trend="+12% oylik" 
+          trend="Hisoblar"
           color="text-blue-600"
           iconBg="bg-blue-600 shadow-blue-200"
         />
@@ -1342,7 +1326,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
           icon={<CreditCard className="w-6 h-6" />} 
           label="Jami daromad" 
           value={stats.revenue.toLocaleString()} 
-          trend="Real vaqtda" 
+          trend="UZS"
           currency="so'm"
           color="text-emerald-600"
           iconBg="bg-emerald-600 shadow-emerald-200"
@@ -1351,7 +1335,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
           icon={<BookMarked className="w-6 h-6" />} 
           label="Jami mavzular" 
           value={stats.topics.toString()} 
-          trend="2 semestr" 
+          trend="Bazadagi mavzular"
           color="text-purple-600"
           iconBg="bg-purple-600 shadow-purple-200"
         />
@@ -1455,7 +1439,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
               }`}>
                 {lang === 'UZ' ? '● Tanlangan (Faol)' : 'Faollashtirish'}
               </span>
-              <span className="text-[10px] font-bold text-slate-400">94% foydalanuvchi</span>
+              <span className="text-[10px] font-bold text-slate-400">UZ</span>
             </div>
           </div>
 
@@ -1490,7 +1474,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
               }`}>
                 {lang === 'RU' ? '● Tanlangan (Faol)' : 'Faollashtirish'}
               </span>
-              <span className="text-[10px] font-bold text-slate-400">4% foydalanuvchi</span>
+              <span className="text-[10px] font-bold text-slate-400">RU</span>
             </div>
           </div>
 
@@ -1525,7 +1509,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
               }`}>
                 {lang === 'EN' ? '● Tanlangan (Faol)' : 'Faollashtirish'}
               </span>
-              <span className="text-[10px] font-bold text-slate-400">2% foydalanuvchi</span>
+              <span className="text-[10px] font-bold text-slate-400">EN</span>
             </div>
           </div>
         </div>
@@ -1537,13 +1521,8 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
           <div className="flex items-center justify-between mb-12">
             <div>
               <h3 className="text-xl font-black text-slate-800 tracking-tighter uppercase">Daromad statistikasi</h3>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Oylik tushum tahlili</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Tasdiqlangan tushum · UZS</p>
             </div>
-            <select className="bg-slate-50 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border-none outline-none ring-1 ring-slate-200 focus:ring-brand-accent transition-all cursor-pointer">
-              <option>Bu oy</option>
-              <option>O'tgan oy</option>
-              <option>Bu yil</option>
-            </select>
           </div>
           <div className="h-[350px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -1573,41 +1552,7 @@ function DashboardOverview({ setActiveTab, authUser, lang, setLang }: { setActiv
           </div>
         </div>
 
-        {/* AI Stats (Mock AI Usage as in image) */}
-        <div className="lg:col-span-4 bg-white p-12 rounded-[48px] border border-slate-200 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.05)] flex flex-col h-full">
-           <div className="flex items-center justify-between mb-2">
-             <h3 className="text-xl font-black text-slate-800 tracking-tighter uppercase">AI ishlatilish statistikasi</h3>
-             <Zap className="w-5 h-5 text-brand-accent animate-pulse" />
-           </div>
-           <p className="text-slate-400 font-bold uppercase text-[10px] tracking-[0.2em] mb-10 italic">Savol va javoblar tahlili</p>
-           
-           <div className="flex-grow flex flex-col items-center justify-center">
-             <div className="relative w-48 h-48 mb-8">
-               <div className="absolute inset-0 bg-[#F8F9FD] rounded-full border-8 border-slate-50 flex flex-col items-center justify-center">
-                 <span className="text-3xl font-black text-slate-800 tracking-tighter">0</span>
-                 <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">AI savollar soni</span>
-               </div>
-               <svg className="w-full h-full transform -rotate-90">
-                 <circle cx="96" cy="96" r="88" fill="none" stroke="#F1F5F9" strokeWidth="8" />
-                 <circle cx="96" cy="96" r="88" fill="none" stroke="#FBFF12" strokeWidth="8" strokeDasharray="552" strokeDashoffset="552" strokeLinecap="round" className="drop-shadow-[0_0_8px_rgba(251,255,18,0.5)] transition-all duration-1000" />
-               </svg>
-             </div>
-             
-             <div className="w-full space-y-6 pt-6 border-t border-slate-100">
-               <div className="flex justify-between items-center">
-                 <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Foydalanish</span>
-                 <span className="text-xs font-black text-emerald-500 italic">0 bu hafta</span>
-               </div>
-               <div className="h-24 w-full opacity-30">
-                 <ResponsiveContainer width="100%" height="100%">
-                   <LineChart data={chartData}>
-                     <Line type="basis" dataKey="value" stroke="#3B82F6" strokeWidth={3} dot={false} />
-                   </LineChart>
-                 </ResponsiveContainer>
-               </div>
-             </div>
-           </div>
-        </div>
+        <AIActivity/>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -2394,7 +2339,6 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
   const [topics, setTopics] = useState<any[]>([]);
   const [editing, setEditing] = useState<any>(null);
   const [lang, setLang] = useState<'uz' | 'en' | 'ru' | 'hi' | 'ar'>('uz');
-  const deduplicationChecked = useRef(false);
 
   useEffect(() => {
     fetchTopics();
@@ -2412,40 +2356,8 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
       // Theory editor must use the same canonical topic list as the main manager.
       // This prevents aliases such as sem3_topic_10 and random legacy IDs from
       // appearing as separate copies of the same lesson.
-      const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(validTopics);
+      const { mergedTopics } = deduplicateAndMergeTopics(validTopics);
       setTopics(mergedTopics);
-
-      // One-time migration: replace the legacy Firestore copy of the V nerve
-      // lesson even when no duplicate document exists.
-      const trigeminal = mergedTopics.find((t: any) => Number(t.semester) === 3 && Number(t.order) === 10);
-      if (trigeminal && trigeminal.id === 'sem_3_top_10' && trigeminal.contentSourceVersion !== TRIGEMINAL_PDF_CONTENT_VERSION) {
-        await updateDoc(doc(db, 'topics', 'sem_3_top_10'), {
-          title: {
-            uz: '5-juft bosh miya nervi: n. trigeminus (uch shoxli nerv) va uning yo‘nalishidagi tugunlar',
-            ru: 'V пара черепных нервов: тройничный нерв и связанные с ним узлы',
-            en: 'Cranial Nerve V: Trigeminal nerve and associated ganglia'
-          },
-          theory: { uz: TEACHER_PASTED_TRIGEMINAL_THEORY, ru: TEACHER_PASTED_TRIGEMINAL_THEORY, en: TEACHER_PASTED_TRIGEMINAL_THEORY },
-          references: TRIGEMINAL_PDF_REFERENCES,
-          contentSourceVersion: TRIGEMINAL_PDF_CONTENT_VERSION,
-          order: 10,
-          semester: 3
-        });
-        setTopics(prev => prev.map(t => t.id === 'sem_3_top_10' ? {
-          ...t,
-          title: { uz: '5-juft bosh miya nervi: n. trigeminus (uch shoxli nerv) va uning yo‘nalishidagi tugunlar' },
-          theory: { uz: TEACHER_PASTED_TRIGEMINAL_THEORY },
-          references: TRIGEMINAL_PDF_REFERENCES,
-          contentSourceVersion: TRIGEMINAL_PDF_CONTENT_VERSION
-        } : t));
-      }
-
-      // Clean legacy duplicates once per admin-session, preserving the merged,
-      // richest document under the canonical topic ID.
-      if (!deduplicationChecked.current && duplicatesToDelete.length > 0 && auth.currentUser) {
-        deduplicationChecked.current = true;
-        await cleanupFirestoreDuplicateTopics(db);
-      }
     } catch (error) {
       console.error(error);
       handleFirestoreError(error, OperationType.LIST, 'topics');
@@ -3155,8 +3067,6 @@ function AIMonitor() {
   const [metrics, setMetrics] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [togglingSim, setTogglingSim] = useState<boolean>(false);
-  const [simulatingLog, setSimulatingLog] = useState<boolean>(false);
   const [clearingLogs, setClearingLogs] = useState<boolean>(false);
   
   // Live connection test state
@@ -3187,24 +3097,6 @@ function AIMonitor() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleToggleSimulation = async (mode: 'none' | 'slow-api' | 'heavy-load') => {
-    setTogglingSim(true);
-    try {
-      const res = await fetch('/api/performance-metrics/toggle-simulation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode })
-      });
-      if (res.ok) {
-        await fetchMetrics();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setTogglingSim(false);
-    }
-  };
-
   const handleClearLogs = async () => {
     if (!window.confirm('Haqiqatan ham barcha unumdorlik loglarini tozalamoqchimisiz?')) return;
     setClearingLogs(true);
@@ -3217,44 +3109,6 @@ function AIMonitor() {
       console.error(err);
     } finally {
       setClearingLogs(false);
-    }
-  };
-
-  const handleSimulateRequest = async () => {
-    setSimulatingLog(true);
-    try {
-      // Pick a random operation
-      const operations = ['translate-theory', 'translate-quizzes', 'ai-chat', 'generate-theory', 'generate-study-guide'];
-      const randomOp = operations[Math.floor(Math.random() * operations.length)];
-      
-      // Determine duration based on operation and current simulation mode
-      let baseMs = 1500;
-      if (randomOp.startsWith('translate')) baseMs = 4000;
-      if (randomOp.startsWith('generate')) baseMs = 7000;
-      
-      const multiplier = metrics?.latencySimulationMode === 'slow-api' ? 2.5 : metrics?.latencySimulationMode === 'heavy-load' ? 4 : 1;
-      const finalMs = Math.round((baseMs + Math.random() * baseMs) * multiplier);
-      const isError = Math.random() > 0.96 ? 'error' : 'success';
-
-      const res = await fetch('/api/performance-metrics/add-test-log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          operation: randomOp,
-          model: randomOp === 'ai-chat' ? 'gemini-3.5-flash' : 'gemini-2.5-flash',
-          durationMs: finalMs,
-          inputLength: Math.floor(100 + Math.random() * 2000),
-          status: isError,
-          errorMessage: isError === 'error' ? 'Gemini API Connection Timeout or Rate Limit' : undefined
-        })
-      });
-      if (res.ok) {
-        await fetchMetrics();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSimulatingLog(false);
     }
   };
 
@@ -3381,15 +3235,6 @@ function AIMonitor() {
               </div>
             </div>
             
-            {/* Quick stats in alert bar */}
-            <div className="flex gap-4 md:border-l md:border-current/10 md:pl-8">
-              <div>
-                <span className="text-[9px] uppercase font-bold opacity-60">Simulyatsiya</span>
-                <p className="text-xs font-black capitalize mt-0.5">
-                  {metrics.latencySimulationMode === 'none' ? 'O‘chirilgan' : metrics.latencySimulationMode === 'slow-api' ? 'Kechikish (6-10s)' : 'Yuqori yuklama'}
-                </p>
-              </div>
-            </div>
           </div>
 
           {/* Three Metric Cards */}
@@ -3412,99 +3257,33 @@ function AIMonitor() {
             </div>
 
             <div className="bg-white p-8 rounded-[40px] border border-slate-200 shadow-sm relative overflow-hidden">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Jami AI so‘rovlari (API Calls)</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Oxirgi 200 tagacha AI so‘rovi</p>
               <h4 className="text-4xl font-black text-slate-800 tracking-tighter">
                 {metrics.totalRequests.toLocaleString()}
               </h4>
               <p className="text-[10px] font-bold text-slate-400 mt-2">
                 Joriy sessiya loglari: <span className="font-extrabold">{metrics.recentLogs?.length || 0} ta</span>
               </p>
-              <div className="mt-6 flex items-center gap-2">
-                <span className="text-[10px] font-black text-brand-accent bg-brand-accent/10 px-2.5 py-1 rounded-full">Faol</span>
-                <span className="text-[10px] text-slate-400 font-bold italic">ulanishlar soni</span>
-              </div>
             </div>
 
             <div className="bg-white p-8 rounded-[40px] border border-slate-200 shadow-sm relative overflow-hidden">
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Muvaffaqiyatli ulashlar (Success Rate)</p>
               <h4 className={`text-4xl font-black tracking-tighter ${metrics.successRate > 95 ? 'text-emerald-500' : 'text-red-500'}`}>
-                {metrics.successRate}%
+                {metrics.successRate==null?"—":metrics.successRate+"%"}
               </h4>
               <p className="text-[10px] font-bold text-slate-400 mt-2">
                 Xatoliklar: <span className="font-extrabold text-red-500">{metrics.recentLogs?.filter((l: any) => l.status === 'error').length || 0} ta</span>
               </p>
               <div className="mt-6 flex items-center gap-2">
                 <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${metrics.successRate > 95 ? 'text-emerald-600 bg-emerald-50' : 'text-red-600 bg-red-50'}`}>
-                  {metrics.successRate > 95 ? 'Barqaror' : 'Ehtiyot bo‘ling'}
+                  {metrics.successRate==null?'Ma’lumot yo‘q':metrics.successRate > 95 ? 'Barqaror' : 'Ehtiyot bo‘ling'}
                 </span>
                 <span className="text-[10px] text-slate-400 font-bold italic">oxirgi 100 ta so‘rovdan</span>
               </div>
             </div>
           </div>
 
-          {/* Interactive Control Center for Presentation & API Testing */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Simulation controls */}
-            <div className="bg-white p-8 rounded-[48px] border border-slate-200 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <Sliders className="text-brand-accent w-6 h-6" />
-                  <h4 className="text-lg font-black text-slate-800 uppercase tracking-tight">Kechikish Simulyatsiyasi</h4>
-                </div>
-                <p className="text-xs text-slate-400 font-bold leading-relaxed uppercase mb-6">
-                  Taqdimot jarayonida API kechikish holatini ko‘rsatish va unumdorlik ogohlantirishlarini tekshirish uchun quyidagi rejimlardan birini tanlang.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <button
-                    onClick={() => handleToggleSimulation('none')}
-                    disabled={togglingSim}
-                    className={`py-3.5 px-4 rounded-2xl font-black text-xs uppercase border transition-all ${
-                      metrics.latencySimulationMode === 'none'
-                        ? 'bg-[#0E1624] text-white border-transparent shadow-md'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    Normal (Kechikishsiz)
-                  </button>
-                  <button
-                    onClick={() => handleToggleSimulation('slow-api')}
-                    disabled={togglingSim}
-                    className={`py-3.5 px-4 rounded-2xl font-black text-xs uppercase border transition-all ${
-                      metrics.latencySimulationMode === 'slow-api'
-                        ? 'bg-amber-500 text-white border-transparent shadow-md'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    Sekin API (6-10s)
-                  </button>
-                  <button
-                    onClick={() => handleToggleSimulation('heavy-load')}
-                    disabled={togglingSim}
-                    className={`py-3.5 px-4 rounded-2xl font-black text-xs uppercase border transition-all ${
-                      metrics.latencySimulationMode === 'heavy-load'
-                        ? 'bg-red-500 text-white border-transparent shadow-md'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    Og‘ir yuklama (12-20s)
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between gap-4">
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-tight">
-                  Simulyatsiya o‘rtacha javob vaqtiga va so‘rovlar kechikishiga ta’sir qiladi.
-                </p>
-                <button
-                  onClick={handleSimulateRequest}
-                  disabled={simulatingLog}
-                  className="py-2.5 px-5 bg-brand-accent/10 hover:bg-brand-accent/20 text-brand-accent font-black text-xs uppercase rounded-xl border border-brand-accent/20 transition-all shrink-0"
-                >
-                  {simulatingLog ? 'Yuklanmoqda...' : 'Demo so‘rov simulyatsiyasi'}
-                </button>
-              </div>
-            </div>
-
+          <div className="grid gap-8">
             {/* Live connection tester */}
             <div className="bg-white p-8 rounded-[48px] border border-slate-200 shadow-sm flex flex-col justify-between">
               <div>
@@ -3704,7 +3483,7 @@ function AIMonitor() {
                 ))
               ) : (
                 <div className="p-8 text-center text-white/30 uppercase font-black tracking-widest">
-                  So‘rovlar tarixi bo‘sh. API so‘rovlarini simulyatsiya qiling.
+                  Hali AI so‘rovlari qayd etilmagan.
                 </div>
               )}
             </div>
@@ -5186,15 +4965,6 @@ function MidtermManager({ authUser, requestConfirm }: { authUser: any, requestCo
     
     try {
       console.log("Admin: Starting upload process for:", fileName);
-      if (!auth.currentUser) {
-        console.warn("Admin: User not logged in. Attempting anonymous sign-in for Storage access...");
-        try {
-          await robustSignInAnonymously(auth);
-        } catch (signInErr: any) {
-          console.error("Anonymous sign-in failed:", signInErr);
-          throw new Error("Tizimga kirishda xatolik (Anonymous Auth): " + signInErr.message);
-        }
-      }
       const contentType = file.type || (isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
       
       const sanitizedName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
@@ -5988,7 +5758,7 @@ function BiometricAuditManager({ searchQuery, requestConfirm }: { searchQuery: s
                               </div>
                               <div>
                                 <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                                  {u.displayName || "Demo Foydalanuvchi"}
+                                  {u.displayName || "Talaba"}
                                   {u.email === 'asadbekistamov99@gmail.com' && (
                                     <span className="px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[8px] font-black rounded uppercase tracking-wide">Siz</span>
                                   )}
@@ -6149,24 +5919,10 @@ function AnalyticsDashboard() {
       setDbError(null);
       try {
         const [uSnap, qSnap, tSnap, pSnap] = await Promise.all([
-          getDocs(collection(db, 'users')).catch(err => {
-            console.warn("Failed fetching users collection:", err);
-            return { docs: [] } as any;
-          }),
-          getDocs(collection(db, 'quizzes')).catch(err => {
-            console.warn("Failed fetching quizzes collection:", err);
-            return { docs: [] } as any;
-          }),
-          getDocs(collection(db, 'topics')).catch(err => {
-            console.warn("Failed fetching topics collection:", err);
-            return { docs: [] } as any;
-          }),
-          getDocs(collection(db, 'payments')).catch(err => {
-            console.warn("Failed fetching payments collection:", err);
-            return { docs: [] } as any;
-          })
+          getDocs(collection(db,'users')),getDocs(collection(db,'quizzes')),
+          getDocs(collection(db,'topics')),getDocs(collection(db,'payments'))
         ]);
-
+        if([uSnap,qSnap,tSnap,pSnap].some(s=>s.metadata.fromCache)) throw new Error('Server bilan ulanishni tekshiring.');
         setUsers(uSnap.docs.map((d: any) => ({ id: d.id, ...d.data() })));
         setQuizzes(qSnap.docs.map((d: any) => ({ id: d.id, ...d.data() })));
         setTopics(tSnap.docs.map((d: any) => ({ id: d.id, ...d.data() })));
@@ -6182,69 +5938,7 @@ function AnalyticsDashboard() {
     fetchAnalyticsData();
   }, []);
 
-  // Format creation date safely
-  const formatUserDate = (u: any) => {
-    if (!u.createdAt) return null;
-    let d: Date;
-    if (u.createdAt.seconds) {
-      d = new Date(u.createdAt.seconds * 1000);
-    } else if (u.createdAt.toDate) {
-      d = u.createdAt.toDate();
-    } else {
-      d = new Date(u.createdAt);
-    }
-    return isNaN(d.getTime()) ? null : d;
-  };
-
-  // 1. Process User Growth Graph Data
-  const getUserGrowthData = () => {
-    // Generate dates mapping
-    const now = new Date();
-    const map: { [key: string]: number } = {};
-    
-    // Default fallback dates for visual enrichment in sandbox environment (last 8 days)
-    const baselineDays = 8;
-    for (let i = baselineDays - 1; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const k = d.toLocaleDateString('uz-UZ', { day: 'numeric', month: 'short' });
-      map[k] = 0;
-    }
-
-    // Blend real users in database
-    users.forEach(u => {
-      const date = formatUserDate(u);
-      if (date) {
-        const k = date.toLocaleDateString('uz-UZ', { day: 'numeric', month: 'short' });
-        if (map[k] !== undefined) {
-          map[k] += 1;
-        } else {
-          // If out of local range but within recent 2 weeks, we can keep it
-          const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-          if (diffDays >= 0 && diffDays < 30) {
-            map[k] = (map[k] || 0) + 1;
-          }
-        }
-      }
-    });
-
-    // Seed some simulation baseline registrations if Firestore is clean
-    const keys = Object.keys(map);
-    let cumulative = Math.max(users.length - 12, 18);
-    if (cumulative < 0) cumulative = 24;
-
-    const dataList = keys.map((k, idx) => {
-      // Add realistic increments
-      const increment = map[k] > 0 ? map[k] : Math.floor(Math.sin(idx * 1.2) * 2 + 3);
-      cumulative += increment;
-      return {
-        date: k,
-        "Yangi O'quvchilar": increment,
-        "Jami Faol O'quvchilar": cumulative
-      };
-    });
-
-    return dataList;
-  };
+  const getUserGrowthData=()=>registrations(users,timeRange);
 
   // 2. Process Quiz counts per topic for Bar Graph
   const getQuizCoverageData = () => {
@@ -6263,19 +5957,6 @@ function AnalyticsDashboard() {
       };
     }).sort((a, b) => b["Savollar"] - a["Savollar"]);
 
-    // If database has no topics or quizzes yet, seed clean visualization entries
-    if (data.length === 0) {
-      return [
-        { name: "Suyaklar klassifikatsiyasi", "Savollar": 14, semester: 1 },
-        { name: "Umarqa pog'onasi", "Savollar": 24, semester: 1 },
-        { name: "Ko'krak qafasi suyaklari", "Savollar": 18, semester: 1 },
-        { name: "Kalla suyagi anatomiyasi", "Savollar": 32, semester: 1 },
-        { name: "Yelka kamari bo'g'imlari", "Savollar": 15, semester: 1 },
-        { name: "Yurak o'tkazuvchi tizimi", "Savollar": 20, semester: 2 },
-        { name: "Katta qon aylanish doirasi", "Savollar": 22, semester: 2 },
-        { name: "Markaziy nerv sistemasi", "Savollar": 28, semester: 2 },
-      ].filter(t => semesterFilter === 'all' || String(t.semester) === semesterFilter);
-    }
 
     return data.slice(0, 10); // Top 10 topics to keep visual clean
   };
@@ -6286,45 +5967,32 @@ function AnalyticsDashboard() {
     const activeCount = Math.max(users.length - blockedCount, 0);
 
     return [
-      { name: "Faol O'quvchilar", value: activeCount === 0 && blockedCount === 0 ? 84 : activeCount, color: "#10B981" },
-      { name: "Bloklanganlar", value: activeCount === 0 && blockedCount === 0 ? 3 : blockedCount, color: "#EF4444" }
+      { name: "Faol O'quvchilar", value: activeCount, color: "#10B981" },
+      { name: "Bloklanganlar", value: blockedCount, color: "#EF4444" }
     ];
   };
 
   // 4. Topic Popularity/Views analysis (D3 alignment bar chart)
   const getTopicPopularityData = () => {
-    const data = topics.map((t, idx) => {
-      // Find quizzes or read theoretical views
-      const views = t.views || Math.floor((Math.sin(idx * 2) + 2.5) * (142 - idx * 6)) + 15;
-      const rating = t.rating || (4.5 + (idx % 5) * 0.1).toFixed(1);
+    const data = topics.filter(t=>Number.isFinite(t.views) && t.views>=0).map(t=>{
+      const views=t.views;
+      const rating=t.rating;
       return {
         topicName: t.title_uz || getSafeAdminTitle(t.title) || `Mavzu ${t.order}`,
         "Ko'rishlar Soni": views,
-        "Reyting (Faollik)": parseFloat(rating),
+        "Reyting (Faollik)": rating==null?null:Number(rating),
         semester: t.semester
       };
     }).sort((a, b) => b["Ko'rishlar Soni"] - a["Ko'rishlar Soni"]);
-
-    if (data.length === 0) {
-      return [
-        { topicName: "Kalla suyagi sintezi", "Ko'rishlar Soni": 420, "Reyting (Faollik)": 4.9 },
-        { topicName: "Yurak klapanlari va bo'shliqlari", "Ko'rishlar Soni": 380, "Reyting (Faollik)": 4.8 },
-        { topicName: "Oyoq skeleti suyaklari", "Ko'rishlar Soni": 310, "Reyting (Faollik)": 4.7 },
-        { topicName: "Bosh miya nervlari", "Ko'rishlar Soni": 290, "Reyting (Faollik)": 4.8 },
-        { topicName: "Yelka va bilak muskullari", "Ko'rishlar Soni": 240, "Reyting (Faollik)": 4.5 },
-      ];
-    }
 
     return data.slice(0, 7);
   };
 
   // Stats calculation
-  const totalUsers = users.length || 87;
-  const totalQuizzes = quizzes.length || 1042;
-  const totalTopics = topics.length || 38;
-  const revenueAmount = payments
-    .filter(p => p.status === 'completed' || p.status === 'approved')
-    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0) || 1250000;
+  const totalUsers=users.length;
+  const totalQuizzes=quizzes.length;
+  const totalTopics=topics.length;
+  const revenueAmount=revenueByCurrency(payments).totals.UZS??0;
 
   if (loading) {
     return (
@@ -6335,6 +6003,7 @@ function AnalyticsDashboard() {
     );
   }
 
+  if(dbError) return <p role="alert" className="bg-white p-6 rounded-xl">Hisobot olinmadi. Firebase admin huquqi va ulanishni tekshiring.</p>;
   const userStatusData = getUserStatusData();
   const userGrowthData = getUserGrowthData();
   const quizCoverageData = getQuizCoverageData();
@@ -6380,7 +6049,7 @@ function AnalyticsDashboard() {
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Ushbu Platformaga A'zolar</span>
               <h3 className="text-4xl font-extrabold text-slate-800 tracking-tight">{totalUsers} <span className="text-xs text-slate-400 font-normal">talaba</span></h3>
               <div className="flex items-center gap-2 text-[10px] text-emerald-600 font-bold">
-                <TrendingUp size={12} /> +12% o'sish dinamikasi
+                Ro‘yxatdagi hisoblar
               </div>
             </div>
             <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center">
@@ -6465,7 +6134,7 @@ function AnalyticsDashboard() {
                     timeRange === range ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-400 hover:text-slate-600'
                   }`}
                 >
-                  {range === '30days' ? 'Oxirgi 30 kun' : 'Barcha davr'}
+                  {range === '30days' ? 'Oxirgi 30 kun' : 'Oxirgi 12 oy'}
                 </button>
               ))}
             </div>
@@ -6492,7 +6161,7 @@ function AnalyticsDashboard() {
                   labelStyle={{ fontWeight: 'black', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.1em', marginBottom: '4px' }}
                 />
                 <Area type="monotone" dataKey="Yangi O'quvchilar" stroke="#4F46E5" strokeWidth={3} fillOpacity={1} fill="url(#userGrowth)" />
-                <Area type="monotone" dataKey="Jami Faol O'quvchilar" stroke="#0EA5E9" strokeWidth={3} fillOpacity={1} fill="url(#totalGrowth)" />
+                <Area type="monotone" dataKey="Jami ro‘yxatdan o‘tganlar" stroke="#0EA5E9" strokeWidth={3} fillOpacity={1} fill="url(#totalGrowth)" />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 'black', textTransform: 'uppercase', letterSpacing: '0.05em', paddingTop: '15px' }} />
               </AreaChart>
             </ResponsiveContainer>
@@ -7843,7 +7512,7 @@ function PaymentManager({ searchQuery, requestConfirm }: { searchQuery: string, 
 
       // Fetch payments
       const snapshot = await getDocs(collection(db, 'payments'));
-      setPayments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+      setPayments(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
     } catch (error) {
       console.error(error);
       handleFirestoreError(error, OperationType.LIST, 'payments');
@@ -7852,107 +7521,39 @@ function PaymentManager({ searchQuery, requestConfirm }: { searchQuery: string, 
     }
   };
 
-  const handleApprove = async (id: string) => {
+  const decide = async (id: string, status: 'completed' | 'pending' | 'rejected') => {
     try {
+      const reviewer = auth.currentUser?.uid;
+      if (!reviewer) throw new Error('Firebase admin hisobi bilan kiring.');
       const paymentRef = doc(db, 'payments', id);
-      const paymentSnap = await getDoc(paymentRef);
-      
-      if (!paymentSnap.exists()) {
-        alert("To'lov ma'lumotlari topilmadi");
-        return;
-      }
-
-      const pData = paymentSnap.data();
-      
-      // Update payment status
-      await updateDoc(paymentRef, {
-        status: 'completed',
-        updatedAt: serverTimestamp()
-      });
-
-      // Update user access
-      const userRef = doc(db, 'users', pData.userId);
-      const userSnap = await getDoc(userRef);
-      
-      if (userSnap.exists()) {
-        const userData = userSnap.data();
-        const purchased = userData.purchasedSemesters || [];
-        if (!purchased.includes(pData.semesterId)) {
-          purchased.push(pData.semesterId);
-        }
-        
-        // Set expiry to 6 months from now
-        const expiryDate = new Date();
-        expiryDate.setMonth(expiryDate.getMonth() + 6);
-        
-        await updateDoc(userRef, {
-          purchasedSemesters: purchased,
-          expiryDate: expiryDate,
-          updatedAt: serverTimestamp()
+      const eventRef = doc(collection(db, 'payment_events'));
+      await runTransaction(db, async tx => {
+        const payment = (await tx.get(paymentRef)).data();
+        if (!payment?.userId) throw new Error('To‘lov topilmadi.');
+        const userRef = doc(db, 'users', payment.userId);
+        const profile = (await tx.get(userRef)).data();
+        const change = paymentDecision(payment, profile, status);
+        if (change) tx.update(userRef, {...change, updatedAt:serverTimestamp()});
+        tx.update(paymentRef, {status,updatedAt:serverTimestamp()});
+        tx.set(eventRef, {
+          paymentId:id, userId:payment.userId, semesterId:payment.semesterId,
+          from:payment.status, status, reviewer, createdAt:serverTimestamp()
         });
-        
-        alert("To'lov muvaffaqiyatli tasdiqlandi va foydalanuvchiga 6 oylik ruxsat berildi!");
-      } else {
-        alert("Foydalanuvchi ma'lumotlari topilmadi, lekin to'lov statusi yangilandi.");
-      }
-
-      fetchPayments();
-    } catch (err: any) {
-      console.error("Approve error:", err);
-      alert("Xatolik: " + err.message);
-    }
-  };
-
-  const handleRevokePayment = async (id: string) => {
-    requestConfirm(
-      "To'lovni Kutilishga Qaytarish (Qulflash)",
-      "Haqiqatdan ham ushbu to'lovni 'Kutilmoqda' holatiga o'tkazib, foydalanuvchi uchun semestrni qaytadan qulflamoqchimisiz?",
-      async () => {
-        try {
-          const paymentRef = doc(db, 'payments', id);
-          const paymentSnap = await getDoc(paymentRef);
-          if (!paymentSnap.exists()) return;
-          const pData = paymentSnap.data();
-
-          await updateDoc(paymentRef, {
-            status: 'pending',
-            updatedAt: serverTimestamp()
-          });
-
-          if (pData.userId && pData.semesterId !== undefined) {
-            const userRef = doc(db, 'users', pData.userId);
-            const userSnap = await getDoc(userRef);
-            if (userSnap.exists()) {
-              const userData = userSnap.data();
-              const purchased = (userData.purchasedSemesters || []).filter((s: any) => Number(s) !== Number(pData.semesterId));
-              await updateDoc(userRef, {
-                purchasedSemesters: purchased,
-                updatedAt: serverTimestamp()
-              });
-            }
-          }
-
-          alert("To'lov kutilishga qaytarildi va semestr qulflandi!");
-          fetchPayments();
-        } catch (err: any) {
-          alert("Xatolik: " + (err?.message || String(err)));
-        }
-      },
-      "Ha, qulflash va kutilishga qaytarish"
-    );
-  };
-
-  const handleReject = async (id: string) => {
-    try {
-      await updateDoc(doc(db, 'payments', id), {
-        status: 'rejected',
-        updatedAt: new Date()
       });
-      fetchPayments();
-    } catch (err) {
-      alert("Xatolik");
+      await fetchPayments();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'To‘lov yangilanmadi.');
     }
   };
+
+  const handleApprove = (id: string) => decide(id,'completed');
+  const handleReject = (id: string) => decide(id,'rejected');
+  const handleRevokePayment = (id: string) => requestConfirm(
+    'Semestrni qulflash',
+    'To‘lovni kutish holatiga qaytarib, semestrni qulflaysizmi?',
+    () => decide(id,'pending'),
+    'Ha, qulflash'
+  );
 
   const handleDelete = (id: string) => {
     requestConfirm(
@@ -9735,16 +9336,11 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [duplicateMap, setDuplicateMap] = useState<Record<string, string>>({});
-  const [duplicateTopicIdsToDelete, setDuplicateTopicIdsToDelete] = useState<string[]>([]);
   const [rawDuplicateCount, setRawDuplicateCount] = useState<number>(0);
   const [selectedSemester, setSelectedSemester] = useState<number | 'all'>('all');
   const [editing, setEditing] = useState<Partial<Quiz> | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatingTopicId, setGeneratingTopicId] = useState<string | null>(null);
-  const [genProgress, setGenProgress] = useState({ current: 0, total: 0 });
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
-  const [isDeduping, setIsDeduping] = useState(false);
 
   useEffect(() => {
     fetchQuizzes();
@@ -9792,211 +9388,12 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
       });
 
       setDuplicateMap(idMap);
-      setDuplicateTopicIdsToDelete(delIds);
       setRawDuplicateCount(delIds.length);
       setTopics(mergedTopics);
     } catch (error) {
       console.error("fetchTopics error in QuizManager:", error);
       handleFirestoreError(error, OperationType.LIST, 'topics');
     }
-  };
-
-  // Standartlashtirish va me'yorlash:
-  // 1. 26 ta dublikat mavzuni o'chirish
-  // 2. Ortiqcha (60 ta) savolli mavzulardan 30 tadan ortig'ini tozalab, 30 taga keltirish
-  // 3. 0 savolli mavzularni (ayniqsa 3-semestr 13 ta mavzusini) 30 tagacha mos tibbiy testlar bilan to'ldirish
-  // 4. Dublikat ID larga bog'langan testlarni asosiy mavzuga biriktirish
-  const handleStandardizeAndRebalance = async () => {
-    requestConfirm(
-      "Testlar Bazasini 30 tadan Standartlashtirish va Me'yorlash",
-      `Ushbu amal quyidagi o'zgarishlarni to'liq amalga oshiradi:\n\n` +
-      `1. ⚠️ Bazadagi ${rawDuplicateCount} ta takrorlangan dublikat mavzu o'chiriladi (3 ta semestrda faqat 39 ta asosiy mavzu qoladi).\n` +
-      `2. 🎯 3-semestrdagi barcha 0 savolli 13 ta mavzu uchun 30 tadan (jami 390 ta) yuqori sifatli, lotin terminli anatomik testlar biriktiriladi.\n` +
-      `3. ✂️ 60 ta savolga ega mavzulardagi 90 ta ortiqcha savol tozalanib, har birida aynan 30 tadan savol qoldiriladi.\n` +
-      `4. ✅ Natijada barcha 39 ta mavzuning har birida AYNAN 30 TADAN (jami 1170 ta) test savoli bo'ladi.\n\n` +
-      `Davom etishni tasdiqlaysizmi?`,
-      async () => {
-        setIsDeduping(true);
-        try {
-          let currentBatch = writeBatch(db);
-          let opCount = 0;
-          
-          const commitCurrentBatch = async () => {
-            if (opCount > 0) {
-              await currentBatch.commit();
-              currentBatch = writeBatch(db);
-              opCount = 0;
-            }
-          };
-
-          const addBatchOp = async (op: (b: any) => void) => {
-            op(currentBatch);
-            opCount++;
-            if (opCount >= 400) {
-              await commitCurrentBatch();
-            }
-          };
-
-          let deletedDupsCount = 0;
-          let addedQuizzesCount = 0;
-          let trimmedExcessCount = 0;
-          let relinkedQuizzesCount = 0;
-
-          // 1. Delete duplicate topic documents
-          for (const delId of duplicateTopicIdsToDelete) {
-            await addBatchOp((b) => b.delete(doc(db, 'topics', delId)));
-            deletedDupsCount++;
-          }
-
-          // 2. Process each canonical topic
-          for (const topic of topics) {
-            const curQuizzes = quizzes.filter(q => q.topicId === topic.id || duplicateMap[q.topicId] === topic.id);
-            
-            // Relink quizzes to canonical ID
-            for (const q of curQuizzes) {
-              if (q.topicId !== topic.id) {
-                await addBatchOp((b) => b.update(doc(db, 'quizzes', q.id), { topicId: topic.id }));
-                relinkedQuizzesCount++;
-              }
-            }
-
-            if (curQuizzes.length > 30) {
-              // Excess questions: keep 30, delete rest
-              const excess = curQuizzes.slice(30);
-              for (const ex of excess) {
-                await addBatchOp((b) => b.delete(doc(db, 'quizzes', ex.id)));
-                trimmedExcessCount++;
-              }
-            } else if (curQuizzes.length < 30) {
-              // Missing questions: fill up to 30
-              const needed = 30 - curQuizzes.length;
-              const curated = getCuratedQuizzesForTopic(topic);
-              const existingTexts = new Set(curQuizzes.map(q => q.question.trim().toLowerCase()));
-              const available = curated.filter(c => !existingTexts.has(c.question.trim().toLowerCase()));
-              
-              const toAdd = available.slice(0, needed);
-              for (const item of toAdd) {
-                const newRef = doc(collection(db, 'quizzes'));
-                await addBatchOp((b) => b.set(newRef, {
-                  question: item.question,
-                  options: item.options,
-                  correctAnswerIndex: item.correctAnswerIndex,
-                  explanation: item.explanation || '',
-                  topicId: topic.id,
-                  createdAt: serverTimestamp()
-                }));
-                addedQuizzesCount++;
-              }
-            }
-          }
-
-          await commitCurrentBatch();
-          await fetchTopics();
-          await fetchQuizzes();
-
-          alert(
-            `✅ Muvaffaqiyatli yakunlandi!\n\n` +
-            `• ${deletedDupsCount} ta dublikat mavzu tozalandi.\n` +
-            `• ${addedQuizzesCount} ta yangi test savollari mavzulariga moslab qo'shildi.\n` +
-            `• ${trimmedExcessCount} ta ortiqcha savol tozalandi.\n` +
-            (relinkedQuizzesCount > 0 ? `• ${relinkedQuizzesCount} ta test asosiy mavzuga biriktirildi.\n` : '') +
-            `\nEndi barcha 39 ta mavzuda 30 tadan jami 1170 ta toza savol mavjud!`
-          );
-        } catch (err: any) {
-          console.error("Standardize error:", err);
-          alert("Xatolik yuz berdi: " + (err.message || String(err)));
-        } finally {
-          setIsDeduping(false);
-        }
-      },
-      "Ha, standartlashtirilsin",
-      "Bekor qilish"
-    );
-  };
-
-  const generateAIQuizzes = async (topic: Topic) => {
-    setGeneratingTopicId(topic.id);
-    try {
-      const curQuizzes = getTopicQuizzes(topic.id);
-      const needed = Math.max(0, 30 - curQuizzes.length);
-      if (needed === 0) {
-        alert("Ushbu mavzuda allaqachon 30 ta to'liq savol mavjud.");
-        return true;
-      }
-
-      const topicTitle = (topic.title as any).uz || (topic.title as any);
-      let generatedQuizzes: any[] = [];
-
-      try {
-        const res = await fetch('/api/generate-quizzes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topicTitle, count: needed, userKey: getActiveAiKeySync() || undefined })
-        });
-
-        if (res.ok) {
-          generatedQuizzes = await res.json();
-        }
-      } catch (e) {
-        console.warn("AI generation endpoint failed, using verified curated medical question bank:", e);
-      }
-
-      // If AI did not return or returned too few, seamlessly fill with curated medical questions
-      if (!Array.isArray(generatedQuizzes) || generatedQuizzes.length === 0) {
-        const curated = getCuratedQuizzesForTopic(topic);
-        const existingTexts = new Set(curQuizzes.map(q => q.question.trim().toLowerCase()));
-        const available = curated.filter(c => !existingTexts.has(c.question.trim().toLowerCase()));
-        generatedQuizzes = available.slice(0, needed);
-      }
-
-      const batch = writeBatch(db);
-      generatedQuizzes.slice(0, needed).forEach((q: any) => {
-        const newQuizRef = doc(collection(db, 'quizzes'));
-        batch.set(newQuizRef, {
-          question: q.question,
-          options: q.options,
-          correctAnswerIndex: q.correctAnswerIndex,
-          explanation: q.explanation || '',
-          topicId: topic.id,
-          createdAt: serverTimestamp()
-        });
-      });
-      await batch.commit();
-      await fetchQuizzes();
-      return true;
-    } catch (err) {
-      console.error(`Error generating for ${topic.id}:`, err);
-      alert("Test yaratishda xatolik yuz berdi: " + (err instanceof Error ? err.message : String(err)));
-      return false;
-    } finally {
-      setGeneratingTopicId(null);
-    }
-  };
-
-  const handleBulkGenerate = async () => {
-    const targetTopics = displayedTopics;
-    if (targetTopics.length === 0) return;
-    
-    requestConfirm(
-      "Mavzular Testlarini To'ldirish",
-      `Haqiqatdan ham tanlangan ${targetTopics.length} ta mavzu uchun savollar sonini 30 tagacha to'ldirish va me'yorlashni xohlaysizmi?`,
-      async () => {
-        setIsGenerating(true);
-        setGenProgress({ current: 0, total: targetTopics.length });
-        
-        let successCount = 0;
-        for (let i = 0; i < targetTopics.length; i++) {
-          setGenProgress(prev => ({ ...prev, current: i + 1 }));
-          const success = await generateAIQuizzes(targetTopics[i]);
-          if (success) successCount++;
-        }
-        
-        setIsGenerating(false);
-        setGenProgress({ current: 0, total: 0 });
-        alert(`Tayyor! ${successCount} ta mavzu uchun testlar muvaffaqiyatli to'ldirildi.`);
-        fetchQuizzes();
-      }
-    );
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -10035,9 +9432,6 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
     ? topics
     : topics.filter(t => Number(t.semester) === Number(selectedSemester));
 
-  const topicsWithZeroQuestions = displayedTopics.filter(t => getTopicQuizzes(t.id).length === 0);
-  const topicsWithExcessQuestions = displayedTopics.filter(t => getTopicQuizzes(t.id).length > 30);
-  const topicsWithStandardQuestions = displayedTopics.filter(t => getTopicQuizzes(t.id).length === 30);
 
   return (
     <div className="space-y-8">
@@ -10059,27 +9453,19 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
             <p className="text-brand-muted text-xs font-bold uppercase tracking-widest mt-1">
               {selectedTopicId 
                 ? `${getTopicQuizzes(selectedTopicId).length} ta savol` 
-                : `Jami: 39 ta mavzu • ${quizzes.length} ta savol (Har birida 30 tadan bo'lishi lozim)`}
+                : `Jami ${topics.length} ta mavzu · ${quizzes.length} ta savol`}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button 
-            onClick={handleStandardizeAndRebalance}
-            disabled={isDeduping || isGenerating}
-            className="px-6 py-4 bg-brand-primary text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-slate-800 transition-all shadow-xl shadow-brand-primary/20 disabled:opacity-50 cursor-pointer"
-          >
-            {isDeduping ? <RefreshCw className="animate-spin w-4 h-4 text-amber-400" /> : <Sparkles className="text-amber-400" size={18} />}
-            {isDeduping ? "Me'yorlanmoqda..." : "30 Tadan To'liq Me'yorlash"}
-          </button>
-          <button 
-            onClick={handleBulkGenerate}
-            disabled={isGenerating || displayedTopics.length === 0}
-            className="px-6 py-4 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-emerald-100 transition-all disabled:opacity-50 cursor-pointer"
-          >
-            {isGenerating ? <RefreshCw className="animate-spin w-4 h-4" /> : <Sparkles size={18} />}
-            {isGenerating ? `${genProgress.current}/${genProgress.total} MAVZU...` : `AI / BAZA BILAN ${displayedTopics.length} TA MAVZUNI TO'LDIRISH`}
-          </button>
+          {selectedTopicId && <button className="rounded-xl border px-4 py-2" onClick={() => {
+            const topic = topics.find(t => t.id === selectedTopicId);
+            const existing = new Set(getTopicQuizzes(selectedTopicId).map(q => q.question.trim().toLowerCase()));
+            const draft = getCuratedQuizzesForTopic(topic).find(q => !existing.has(q.question.trim().toLowerCase()));
+            if (!draft) return alert('Bankda yangi savol qolmadi.');
+            const {id, ...fields} = draft;
+            setEditing({...fields, topicId: selectedTopicId});
+          }}>Bankdan savolni tekshirish</button>}
           <button 
             onClick={() => setEditing({ topicId: selectedTopicId || (displayedTopics[0]?.id || ''), question: '', options: ['', '', '', ''], correctAnswerIndex: 0, explanation: '' })} 
             className="px-6 py-4 bg-brand-accent text-brand-primary rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:scale-[1.02] transition-all shadow-xl shadow-brand-accent/20 cursor-pointer"
@@ -10089,43 +9475,10 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
         </div>
       </div>
 
-      {!selectedTopicId && (rawDuplicateCount > 0 || topicsWithZeroQuestions.length > 0 || topicsWithExcessQuestions.length > 0) && (
-        <div className="bg-gradient-to-r from-amber-500/10 via-brand-accent/15 to-emerald-500/10 border-2 border-amber-300 rounded-[32px] p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shadow-sm">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-800 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-sm font-black text-amber-900 uppercase tracking-tight">
-                Mavzular va Testlar Bazasini 30 tadan Standartlashtirish Tavsiya Qilinadi
-              </h4>
-              <div className="text-xs text-amber-800 font-medium mt-1.5 space-y-0.5 max-w-2xl">
-                {rawDuplicateCount > 0 && (
-                  <p>• <strong>{rawDuplicateCount} ta takrorlangan dublikat mavzu</strong> mavjud (3-semestrdagi ortiqcha yozuvlar tozalanadi).</p>
-                )}
-                {topicsWithZeroQuestions.length > 0 && (
-                  <p>• <strong>{topicsWithZeroQuestions.length} ta mavzuda 0 ta test</strong> bor (ular 30 tagacha mos tibbiy testlar bilan to'ldiriladi).</p>
-                )}
-                {topicsWithExcessQuestions.length > 0 && (
-                  <p>• <strong>{topicsWithExcessQuestions.length} ta mavzuda ortiqcha (60 ta) savol</strong> bor (me'yoridan ortig'i tozalanib 30 tadan qoldiriladi).</p>
-                )}
-                <p className="text-emerald-800 font-bold pt-1">
-                  Standardizatsiya tugmasi bosilganda barcha 39 ta mavzu aynan 30 tadan jami 1170 ta toza savolga keltiriladi.
-                </p>
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleStandardizeAndRebalance}
-            disabled={isDeduping || isGenerating}
-            className="px-6 py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all cursor-pointer shadow-lg shadow-amber-600/20 whitespace-nowrap shrink-0 flex items-center gap-2 disabled:opacity-50"
-          >
-            {isDeduping ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {isDeduping ? "Me'yorlanmoqda..." : "30 Tadan Me'yorlash"}
-          </button>
-        </div>
-      )}
+      {!selectedTopicId && <p className="text-sm text-slate-600">
+        {displayedTopics.filter(t => getTopicQuizzes(t.id).length < 50).length} ta mavzuda bazada 50 tadan kam savol bor.
+        Takroriy mavzular soni — {rawDuplicateCount}. Savolni saqlashdan oldin javob va izohni manba bilan solishtiring.
+      </p>}
 
       {!selectedTopicId && (
         <div className="flex flex-wrap gap-2 bg-white p-4 rounded-2xl border border-brand-border shadow-sm">
@@ -10156,8 +9509,6 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {displayedTopics.map(topic => {
             const topicQuizzes = getTopicQuizzes(topic.id);
-            const isThisGenerating = generatingTopicId === topic.id;
-            const isAnyGenerating = !!generatingTopicId || isGenerating || isDeduping;
             const count = topicQuizzes.length;
             
             let badgeClass = "bg-emerald-50 text-emerald-600 border border-emerald-200";
@@ -10165,22 +9516,16 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
             if (count === 0) {
               badgeClass = "bg-rose-50 text-rose-600 border border-rose-200 font-black animate-pulse";
               badgeText = "0 SAVOL (BO'SH)";
-            } else if (count > 30) {
-              badgeClass = "bg-amber-50 text-amber-700 border border-amber-200";
-              badgeText = `${count} SAVOL (ORTIQCHA)`;
-            } else if (count === 30) {
-              badgeClass = "bg-emerald-50 text-emerald-600 border border-emerald-200";
-              badgeText = "30 SAVOL (ME'YORIDA)";
-            } else {
-              badgeClass = "bg-sky-50 text-sky-600 border border-sky-200";
-              badgeText = `${count}/30 SAVOL`;
+            } else if (count < 50) {
+              badgeClass = "bg-sky-50 text-sky-700";
+              badgeText = `${count}/50 SAVOL`;
             }
 
             return (
               <div 
                 key={topic.id}
                 onClick={() => {
-                  if (!isThisGenerating) setSelectedTopicId(topic.id);
+                  setSelectedTopicId(topic.id);
                 }}
                 className="bg-white p-6 rounded-[32px] border border-brand-border hover:border-brand-accent transition-all cursor-pointer group shadow-sm hover:shadow-xl hover:shadow-brand-accent/5 flex flex-col justify-between min-h-[190px]"
               >
@@ -10199,51 +9544,7 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-slate-50 flex items-center justify-between">
-                  {count < 30 ? (
-                    isThisGenerating ? (
-                      <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-1.5">
-                        <RefreshCw className="animate-spin w-3 h-3" /> To'ldirilmoqda...
-                      </span>
-                    ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          generateAIQuizzes(topic);
-                        }}
-                        disabled={isAnyGenerating}
-                        className="py-2.5 px-4 bg-emerald-50 text-emerald-600 rounded-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-1.5 hover:bg-emerald-100 transition-all disabled:opacity-50 cursor-pointer"
-                      >
-                        <Sparkles size={12} /> {count === 0 ? "30 ta test yaratish" : "30 tagacha to'ldirish"}
-                      </button>
-                    )
-                  ) : count > 30 ? (
-                    <button
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        requestConfirm(
-                          "Savollarni 30 taga me'yorlash",
-                          `Ushbu mavzuda ${count} ta savol bor. Eng yaxshi 30 ta savol saqlanib, qolgan ${count - 30} ta ortiqcha savol o'chiriladi. Davom etilsinmi?`,
-                          async () => {
-                            try {
-                              const excess = topicQuizzes.slice(30);
-                              const b = writeBatch(db);
-                              excess.forEach(q => b.delete(doc(db, 'quizzes', q.id)));
-                              await b.commit();
-                              await fetchQuizzes();
-                              alert("Mavzu 30 ta savolga me'yorlandi!");
-                            } catch (err: any) {
-                              alert("Xatolik: " + (err.message || String(err)));
-                            }
-                          }
-                        );
-                      }}
-                      className="py-2.5 px-4 bg-amber-50 text-amber-700 rounded-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-1.5 hover:bg-amber-100 transition-all cursor-pointer"
-                    >
-                      <Trash2 size={12} /> 30 taga qisqartirish
-                    </button>
-                  ) : (
-                    <span className="text-[10px] font-bold text-brand-muted uppercase tracking-widest">Testlarni ko'rish</span>
-                  )}
+                    <span>Savollarni ko‘rish</span>
                   <div className="w-8 h-8 bg-brand-bg rounded-lg flex items-center justify-center text-brand-primary group-hover:bg-brand-accent group-hover:text-brand-primary transition-all">
                     <ArrowRight size={16} />
                   </div>
@@ -10285,21 +9586,6 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
                         <List size={32} />
                       </div>
                       <p className="text-brand-muted font-bold">Ushbu mavzu uchun hali testlar yuklanmagan.</p>
-                      {generatingTopicId === selectedTopicId ? (
-                        <div className="text-emerald-600 font-black text-xs uppercase tracking-widest flex items-center gap-2">
-                          <RefreshCw className="animate-spin w-4 h-4" /> AI testlar yaratilmoqda, iltimos kuting...
-                        </div>
-                      ) : (
-                        <button 
-                          onClick={() => {
-                            const topic = topics.find(t => t.id === selectedTopicId);
-                            if (topic) generateAIQuizzes(topic);
-                          }}
-                          className="px-6 py-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-2xl font-black text-[10px] uppercase tracking-widest flex items-center gap-1.5 hover:bg-emerald-100 transition-all shrink-0"
-                        >
-                          <Sparkles size={14} /> 30 ta test bilan to'ldirish
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>

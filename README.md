@@ -50,7 +50,7 @@ The exact feature availability depends on the current deployment configuration a
 2. Install dependencies:
 
    ```bash
-   npm install
+   npm ci --legacy-peer-deps
    ```
 
 3. Create your local environment file:
@@ -113,3 +113,7 @@ The MIT License does **not** automatically relicense third-party dependencies, e
 
 Maintained by **Asadbek Istamov**  
 GitHub: https://github.com/asadbekistamov99-hash
+
+## Main application
+
+With Node.js 24, run `npm ci`, `npm run build` and `npm start`. See the [current Uzbek setup and verification guide](docs/BSMI-APP-UZ.md). The standalone classroom simulation has been retired. Historical pilot documents describe earlier builds.

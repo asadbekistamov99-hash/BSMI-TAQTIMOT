@@ -164,28 +164,7 @@ const sk = (uid: string) => `https://sketchfab.com/models/${uid}/embed`;
 // ---------------------------------------------------------------------------
 
 export const ANATOMY_MODELS: AnatomyModel[] = [
-  {
-    id: 'demo-head-scan',
-    title: {
-      uz: 'Bosh / Yuz skani (Demo GLB)',
-      ru: 'Голова / Скан лица (Демо GLB)',
-      en: 'Head / Face Scan (Demo GLB)',
-    },
-    description: {
-      uz: "To'g'ridan-to'g'ri GLB fayl orqali yuklanadigan namuna model. GLB fayllar model-viewer'da to'liq interaktiv (aylantirish, kattalashtirish, belgilar) ochiladi.",
-      ru: 'Пример модели, загружаемой напрямую из GLB-файла. GLB открывается в полностью интерактивном model-viewer.',
-      en: 'A sample model loaded directly from a GLB file. GLB files open in the fully interactive model-viewer (rotate, zoom, pins).',
-    },
-    system: 'other',
-    region: 'head',
-    fileUrl: 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb',
-    source: 'three.js examples',
-    sourceUrl: 'https://github.com/mrdoob/three.js',
-    license: 'MIT (demo)',
-    author: 'three.js',
-    tags: ['demo', 'glb', 'head', 'bosh'],
-    topicIds: ['sem_1_top_6'],
-  },
+
 ];
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { ShieldAlert, Terminal, LogIn, Lock, User, KeyRound } from 'lucide-react';
-import { auth, googleProvider, robustSignInAnonymously } from '../lib/firebase';
+import { auth, googleProvider } from '../lib/firebase';
 import { signInWithPopup, onAuthStateChanged, signOut } from 'firebase/auth';
 
 interface AdminLoginProps {
@@ -21,33 +21,24 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
     setError("");
 
     try {
-      // Ensure Firebase Auth session exists so Firestore/Storage operations succeed
-      try {
-        if (!auth.currentUser) {
-          await robustSignInAnonymously(auth);
-        }
-      } catch (authErr) {
-        console.warn("Could not establish Firebase Auth session:", authErr);
-      }
-
       // 1. First authenticate with server-side /api/admin/login endpoint
       try {
         const response = await fetch('/api/admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: username.trim(), password: password.trim() })
+          body: JSON.stringify({ username: username.trim(), password })
         });
         
         const data = await response.json();
         if (response.ok && data.success) {
-          onLogin(data.token || ("admin-token-" + Date.now()));
+          onLogin('server');
           return;
-        } else if (response.status === 401) {
+        } else {
           setError(data.message || "Noto‘g‘ri login yoki parol!");
           return;
         }
       } catch (apiErr) {
-        console.warn("Backend admin login API offline or unreachable, checking local fallback:", apiErr);
+        console.warn("Backend admin login API offline or unreachable:", apiErr);
       }
 
       setError("Admin serveri bilan bog‘lanib bo‘lmadi. Keyinroq qayta urinib ko‘ring.");
@@ -65,13 +56,17 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
 
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const email = result.user?.email?.toLowerCase();
-      
-      if (email === "asadbekistamov99@gmail.com") {
-        onLogin("mock-admin-token-" + Date.now());
+      const response = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: await result.user.getIdToken(true) })
+      });
+      const data = await response.json();
+      if (response.ok && data.success === true) {
+        onLogin('firebase');
       } else {
         await signOut(auth);
-        setError("Ushbu Google hisobi admin ruxsatiga ega emas!");
+        setError(data.message || 'Google hisobi tasdiqlanmadi.');
       }
     } catch (err: any) {
       console.error("Google Auth error:", err);
@@ -195,7 +190,7 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
             <div className="space-y-6">
               <div className="p-6 bg-white/5 border border-white/10 rounded-2xl">
                 <p className="text-[11px] text-white/70 leading-relaxed text-center font-medium">
-                  Xavfsiz Google kirish tizimi faqat tasdiqlangan admin pochtasini qo'llab-quvvatlaydi.
+                  Google orqali kirish uchun tasdiqlangan admin hisobi kerak.
                 </p>
                 <p className="text-[11px] text-brand-accent leading-relaxed text-center font-bold mt-3 uppercase tracking-wider">
                   Ruxsat etilgan: asadbekistamov99@gmail.com

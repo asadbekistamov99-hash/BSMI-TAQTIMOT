@@ -1,3 +1,4 @@
+import { record, studentId } from '../lib/study';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, doc, getDoc, limit } from 'firebase/firestore';
@@ -58,7 +59,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   const [isPending, setIsPending] = useState(false);
   const [paymentCreatedAt, setPaymentCreatedAt] = useState<Date | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const isAdmin = isAdminProp ?? !!localStorage.getItem('adminToken');
+  const isAdmin = isAdminProp === true;
 
   // Dynamic AI Quiz Translation States
   const [translatedQuizzes, setTranslatedQuizzes] = useState<Quiz[]>([]);
@@ -170,6 +171,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [score, setScore] = useState(0);
+  const [saveFailed,setSaveFailed] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [isGeneratingAiQuizzes, setIsGeneratingAiQuizzes] = useState(false);
   const [aiGenError, setAiGenError] = useState<string | null>(null);
@@ -224,10 +226,13 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   };
 
   useEffect(() => {
+    let active = true;
     const fetchDataAndCheckPayment = async () => {
       if (!topicId) return;
       setLoading(true);
 
+      handleRestart();
+      setSaveFailed(false);
       // Reset states
       setIsPaid(false);
       setIsPending(false);
@@ -236,6 +241,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
       try {
         // Fetch topic first to know the semester
         const topicData = await dbService.getTopicDetail(topicId);
+        if (!active) return;
         if (topicData) {
           setTopic(topicData);
 
@@ -248,6 +254,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
             // 1. Check User/Profile document for semester access
             try {
               const uProfile = await dbService.getProfile(user.uid);
+              if (!active) return;
               if (uProfile) {
                 const purchased = (uProfile.purchasedSemesters || []).map(Number);
                 if (purchased.includes(Number(topicData.semester))) {
@@ -262,6 +269,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
 
             if (!unlocked) {
               const pData = await dbService.getPayment(user.uid, topicData.semester);
+              if (!active) return;
               if (pData) {
                 if (pData.status === 'completed' || pData.status === 'approved') {
                   unlocked = true;
@@ -278,6 +286,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
 
           if (unlocked) {
             let data = await dbService.getQuizzes(topicId);
+            if (!active) return;
             if (!data || data.length === 0) {
               data = getCuratedQuizzesForTopic(topicData);
             }
@@ -287,11 +296,12 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
       } catch (error) {
         console.error("Error fetching quizzes/payment:", error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchDataAndCheckPayment();
-  }, [topicId, user, isAdmin]);
+    return () => { active = false; };
+  }, [topicId, user?.uid, user?.isBlocked, user?.purchasedSemesters?.join(), isAdmin]);
 
   const handleSelect = (index: number) => {
     if (isAnswered) return;
@@ -313,6 +323,17 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
       setSelectedOption(null);
       setIsAnswered(false);
     } else {
+      const graded = quizzes.filter(q=>q.options?.length);
+      if (topic && graded.length) {
+        const title=topic.title;
+        const name=typeof title==='string'?title:title?.uz || title?.['uz-UZ'] || title?.en || 'Mavzu';
+        setSaveFailed(!record(studentId(user),{
+          id:crypto.randomUUID(),mode:'topic',topicId:topic.id || topicId || '',
+          topicNameUz:name,topicNameRu:typeof title==='object'?title?.ru || name:name,
+          topicNameEn:typeof title==='object'?title?.en || name:name,
+          score,total:graded.length,date:new Date().toISOString(),semester:Number(topic.semester)||1
+        }));
+      }
       setShowResult(true);
     }
   };
@@ -324,48 +345,6 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
     setScore(0);
     setShowResult(false);
   };
-
-  useEffect(() => {
-    if (showResult && topic && user && quizzes.length > 0) {
-      const historyKey = `anatomy_quiz_history_${user.uid}`;
-      let historyList = [];
-      try {
-        historyList = JSON.parse(localStorage.getItem(historyKey) || '[]');
-      } catch (e) {
-        console.error("Error parsing quiz history:", e);
-      }
-
-      const rawTitle = topic.title || 'Mavzu Testi';
-      const isDuplicated = historyList.some((item: any) => 
-        item.topicId === topic.id && 
-        item.score === score && 
-        new Date().getTime() - new Date(item.date).getTime() < 10000
-      );
-
-      if (!isDuplicated) {
-        const topicNameUz = typeof topic.title === 'object' ? (topic.title['uz'] || topic.title['uz-UZ'] || topic.title['en'] || 'Mavzu') : (topic.title || 'Mavzu');
-        const topicNameRu = typeof topic.title === 'object' ? (topic.title['ru'] || topic.title['ru-RU'] || topicNameUz) : topicNameUz;
-        const topicNameEn = typeof topic.title === 'object' ? (topic.title['en'] || topic.title['en-US'] || topicNameUz) : topicNameUz;
-
-        historyList.push({
-          topicId: topic.id,
-          topicNameUz,
-          topicNameRu,
-          topicNameEn,
-          score,
-          total: quizzes.length,
-          percentageVal: Math.round((score / quizzes.length) * 100),
-          date: new Date().toISOString(),
-          semester: topic.semester || 1
-        });
-        
-        if (historyList.length > 40) {
-          historyList = historyList.slice(-40);
-        }
-        localStorage.setItem(historyKey, JSON.stringify(historyList));
-      }
-    }
-  }, [showResult, topic, score, quizzes.length, user]);
 
   if (loading) {
     return (
@@ -460,7 +439,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
           <p className="text-xs text-rose-500 font-bold mt-3">{aiGenError}</p>
         )}
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button
+          {isAdmin && <button
             onClick={handleGenerateAIQuizzes}
             disabled={isGeneratingAiQuizzes}
             className="px-8 py-4 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-black rounded-xl uppercase tracking-widest text-xs flex items-center gap-2 shadow-lg shadow-indigo-600/30 transition-all cursor-pointer disabled:opacity-50"
@@ -469,7 +448,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
             {isGeneratingAiQuizzes 
               ? (language === 'uz' ? 'AI Test tuzmoqda...' : language === 'ru' ? 'ИИ создает тесты...' : 'Generating...')
               : (language === 'uz' ? 'AI orqali test tuzish' : language === 'ru' ? 'Создать тесты через ИИ' : 'Generate with AI')}
-          </button>
+          </button>}
           <Link to={`/topic/${topicId}`} className="px-8 py-4 bg-brand-bg text-brand-primary font-black rounded-xl uppercase tracking-widest text-xs hover:bg-slate-200 transition-all">
             { { uz: "MAVZUGA QAYTISH", ru: "НАЗАД К ТЕМЕ", en: "BACK TO TOPIC" }[language] }
           </Link>
@@ -497,6 +476,8 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
           <h1 className="text-4xl font-black text-brand-primary mb-3 tracking-tighter uppercase">
             { { uz: "Natijangiz", ru: "Ваш результат", en: "Your Result" }[language] }
           </h1>
+          <Link className="inline-block mb-3 text-teal-800 font-bold" to="/student">Talaba kabineti →</Link>
+          {saveFailed && <p role="alert">Natija saqlanmadi. Brauzer xotirasini tekshiring.</p>}
           {quizzes.some(q => q.options && q.options.length > 0) ? (
             <>
               <p className="text-brand-muted mb-12 text-lg font-medium">
@@ -524,7 +505,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
             >
               <RotateCcw className="w-4 h-4" /> {isOral ? (language === 'uz' ? 'BOSHIDAN KO\'RISH' : language === 'ru' ? 'ПОВТОРИТЬ' : 'RESET') : { uz: 'QAYTA BOSHLASH', ru: 'НАЧАТЬ ЗАНОВО', en: 'RESTART' }[language]}
             </button>
-            <button
+            {isAdmin && <button
               onClick={handleGenerateAIQuizzes}
               disabled={isGeneratingAiQuizzes}
               className="w-full sm:w-auto px-8 py-5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-black rounded-2xl flex items-center justify-center gap-2 transition-all text-xs uppercase tracking-widest shadow-xl shadow-indigo-600/25 cursor-pointer disabled:opacity-50"
@@ -533,7 +514,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
               {isGeneratingAiQuizzes 
                 ? (language === 'uz' ? 'Yangi testlar yaratilmoqda...' : language === 'ru' ? 'Генерация тестов...' : 'Generating AI Quizzes...') 
                 : (language === 'uz' ? 'AI orqali yangi test tuzish' : language === 'ru' ? 'Создать новые тесты с ИИ' : 'Generate New AI Quizzes')}
-            </button>
+            </button>}
             <Link 
               to={`/topic/${topicId}`}
               className="w-full sm:w-auto px-8 py-5 bg-brand-primary text-white font-black rounded-2xl flex items-center justify-center gap-2 hover:bg-slate-800 transition-all text-xs uppercase tracking-widest shadow-xl shadow-brand-primary/20"

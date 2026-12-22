@@ -7,18 +7,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email != null && (
-          request.auth.token.email.lower() == "asadbekistamov99@gmail.com" ||
-          request.auth.token.email.lower().matches('.*admin.*')
-        )) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true ||
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        )) ||
-        request.auth != null
-      );
+      return isSignedIn() && (request.auth.token.get('admin', false) == true ||
+        (request.auth.token.email_verified == true && request.auth.token.email.lower() == "asadbekistamov99@gmail.com"));
     }
 
     // Default deny
@@ -30,12 +20,12 @@ service cloud.firestore {
 
     match /semesters/{semesterId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /topics/{topicId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
     
     match /quizzes/{quizId} {
@@ -59,7 +49,8 @@ service cloud.firestore {
       
       allow create: if isSignedIn() && (
         (request.auth.uid == userId && 
-         request.resource.data.isAdmin == false && 
+         request.resource.data.get('expiryDate', null) == null &&
+         request.resource.data.get('purchasedSemesters', []) == [] && request.resource.data.isAdmin == false &&
          request.resource.data.role == 'user' && 
          request.resource.data.isBlocked == false) || 
         isAdmin()
@@ -68,7 +59,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAdmin() || (
           request.auth.uid == userId &&
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['purchasedSemesters', 'isAdmin', 'isBlocked', 'role'])
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['purchasedSemesters', 'expiryDate', 'isAdmin', 'isBlocked', 'role'])
         )
       );
       
@@ -99,6 +90,28 @@ service cloud.firestore {
         allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       }
 
+      match /study_attempts/{attemptId} {
+        function owner() {
+          return isSignedIn() && request.auth.uid == userId
+            && request.auth.token.firebase.sign_in_provider != 'anonymous'
+            && get(/databases/$(database)/documents/users/$(userId)).data.isBlocked == false;
+        }
+        function validAttempt() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['id','mode','topicId','topicNameUz','score','total','semester','date','percentageVal'])
+            && d.id == attemptId && attemptId.size() == 36
+            && d.mode in ['topic','midterm','sample','case']
+            && d.semester in [0,1,2,3] && d.topicId is string && d.topicId.size() <= 160
+            && d.topicNameUz is string && d.topicNameUz.size() <= 1500
+            && d.score is int && d.total is int && d.total > 0 && d.score >= 0 && d.score <= d.total
+            && d.percentageVal is int && d.percentageVal >= 0 && d.percentageVal <= 100
+            && d.date is string && d.date.size() <= 64;
+        }
+        allow read: if owner();
+        allow create: if owner() && validAttempt();
+        allow update: if owner() && request.resource.data == resource.data;
+      }
+
       match /progress/{progressId} {
         allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       }
@@ -125,17 +138,60 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
     
+    function activeTeacher(uid) {
+      return uid is string && uid.matches('^[A-Za-z0-9_-]{1,128}$')
+        && exists(/databases/$(database)/documents/teachers/$(uid))
+        && get(/databases/$(database)/documents/teachers/$(uid)).data.enabled == true
+        && get(/databases/$(database)/documents/users/$(uid)).data.isBlocked == false;
+    }
+
+    match /teachers/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isAdmin() && uid.matches('^[A-Za-z0-9_-]{1,128}$')
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+        && request.resource.data.enabled is bool && request.resource.data.updatedAt == request.time;
+    }
+
+    match /case_results/{attemptId} {
+      allow create: if isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.resource.data.keys().hasOnly(['uid','version','caseIndex','answers','mode','createdAt','teacherId'])
+        && (!('teacherId' in request.resource.data) ||
+          (request.resource.data.teacherId != request.auth.uid && activeTeacher(request.resource.data.teacherId)))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.version == 'plexus-v2'
+        && request.resource.data.caseIndex in [0,1,2,3,4,5]
+        && request.resource.data.answers is list && request.resource.data.answers.size() == 2
+        && request.resource.data.answers[0] in [0,1,2] && request.resource.data.answers[1] in [0,1,2]
+        && request.resource.data.mode in ['text','choice','mixed']
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin() || (isSignedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && resource.data.teacherId == request.auth.uid && activeTeacher(request.auth.uid));
+    }
+
+    match /payment_events/{eventId} {
+      allow create: if isAdmin() && request.resource.data.reviewer == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin();
+    }
+
     match /payments/{paymentId} {
-      allow get: if isSignedIn() && (isAdmin() || paymentId.matches('^' + request.auth.uid + '.*'));
+      allow get: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.semesterId in [1,2,3,99]
+        && paymentId == request.auth.uid + '_' + string(request.resource.data.semesterId)
+        && request.resource.data.status == 'pending'
+        && !('adminNote' in request.resource.data);
       allow update: if isSignedIn() && (
         isAdmin() || (
           resource.data.userId == request.auth.uid && 
           resource.data.status != 'approved' && 
           resource.data.status != 'completed' &&
           request.resource.data.status == 'pending' &&
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'adminNote', 'amount'])
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'adminNote', 'amount', 'userId', 'semesterId', 'currency'])
         )
       );
       allow delete: if isAdmin();
@@ -167,7 +223,7 @@ service cloud.firestore {
     }
 
     match /admins/{adminId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
     }
 
     match /test/{docId} {

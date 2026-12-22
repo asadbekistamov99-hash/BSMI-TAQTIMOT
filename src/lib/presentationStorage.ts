@@ -1,5 +1,5 @@
 export const MAX_PRESENTATION_BYTES = 25 * 1024 * 1024;
-export const PRESENTATION_BUCKET = 'taqdimotlar';
+export const PRESENTATION_BUCKET = 'presentations';
 
 export function validatePresentation(file: { name: string; size: number }): 'pdf' | 'pptx' {
   const extension = file.name.split('.').pop()?.toLowerCase();
@@ -7,7 +7,7 @@ export function validatePresentation(file: { name: string; size: number }): 'pdf
   if (extension !== 'pdf' && extension !== 'pptx' && extension !== 'ppt') throw new Error('Faqat PPT, PPTX yoki PDF fayl tanlang.');
   if (file.size === 0) throw new Error('Tanlangan fayl bo‘sh.');
   if (file.size > MAX_PRESENTATION_BYTES) throw new Error('Fayl hajmi 25 MB dan oshmasligi kerak.');
-  return extension;
+  return extension === 'ppt' ? 'pptx' : extension;
 }
 
 export interface PresentationUploadResult {

@@ -100,7 +100,7 @@ const greetingMessage = (lang: string) => ({
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 });
 
-export default function AiAssistant({ user }: { user: any }) {
+export default function AiAssistant({ user, isAdmin }: { user: any; isAdmin: boolean }) {
   const { language, t } = useLanguage();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -177,38 +177,25 @@ export default function AiAssistant({ user }: { user: any }) {
         return;
       }
       try {
-        // Double check admin token
-        const adminToken = sessionStorage.getItem('adminToken');
-        if (adminToken) {
+        if (isAdmin) {
           setIsPaidUser(true);
           return;
         }
-
         const profile = await dbService.getProfile(user.uid);
-        if (profile) {
-          if (profile.role === 'admin' || profile.isAdmin) {
-            setIsPaidUser(true);
-            return;
-          }
-          // If the student has any active subscription whose duration has not expired, grant full access
-          if (profile.expiryDate) {
-            let expiryDate: Date | null = null;
-            if (typeof profile.expiryDate.toDate === 'function') {
-              expiryDate = profile.expiryDate.toDate();
-            } else if (profile.expiryDate.seconds !== undefined) {
-              expiryDate = new Date(profile.expiryDate.seconds * 1000);
-            } else {
-              expiryDate = new Date(profile.expiryDate);
-            }
-            if (expiryDate && expiryDate > new Date()) {
-              setIsPaidUser(true);
-              return;
-            }
-          }
-          if (profile.purchasedSemesters && profile.purchasedSemesters.length > 0) {
-            setIsPaidUser(true);
-            return;
-          }
+        if (!profile || profile.isGuest || profile.isBlocked) {
+          setIsPaidUser(false);
+          return;
+        }
+        if (profile.expiryDate) {
+          const expiry = profile.expiryDate;
+          const time = typeof expiry.toMillis === 'function' ? expiry.toMillis() :
+            typeof expiry.seconds === 'number' ? expiry.seconds * 1000 : Date.parse(expiry);
+          setIsPaidUser(time > Date.now() && !!profile.purchasedSemesters?.length);
+          return;
+        }
+        if (profile.purchasedSemesters?.length) {
+          setIsPaidUser(true);
+          return;
         }
 
         // Check payments for sem 1 and 2
@@ -226,7 +213,7 @@ export default function AiAssistant({ user }: { user: any }) {
     };
 
     checkPaidStatus();
-  }, [user]);
+  }, [user, isAdmin]);
 
   // Load daily count limit (5 free questions per day) - Reset exactly at 00:00 local time
   useEffect(() => {
@@ -881,21 +868,6 @@ export default function AiAssistant({ user }: { user: any }) {
     }
   };
 
-  const handleGuestLogin = async () => {
-    if (isLoggingIn) return;
-    setIsLoggingIn(true);
-    setAuthError(null);
-    try {
-      const { robustSignInAnonymously, auth } = await import('../lib/firebase');
-      await robustSignInAnonymously(auth);
-    } catch (error: any) {
-      console.error("Guest login failed", error);
-      setAuthError(error.message || "Guest login failed");
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
   if (!user) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center select-none" id="ai-assistant-unauthenticated">
@@ -940,12 +912,12 @@ export default function AiAssistant({ user }: { user: any }) {
               </button>
 
               <button
-                onClick={handleGuestLogin}
+                onClick={() => navigate('/student')}
                 disabled={isLoggingIn}
                 className="w-full sm:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl flex items-center justify-center gap-2 transition-all duration-200 shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4" />
-                {language === 'uz' ? "Mehmon sifatida kirish" : "Войти как гость"}
+                {language === 'uz' ? "Email orqali kirish" : "Войти по почте"}
               </button>
               
               <button

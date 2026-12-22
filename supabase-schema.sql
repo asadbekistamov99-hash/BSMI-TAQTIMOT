@@ -16,6 +16,7 @@ create table if not exists public.profiles (
   photo_url text,
   is_admin boolean default false,
   role text default 'user',
+  expiry_date timestamptz,
   purchased_semesters integer[] default array[]::integer[],
   is_blocked boolean default false,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
@@ -172,58 +173,57 @@ create policy "Foydalanuvchilar o'z profillarini o'zgartira oladilar"
 create policy "Adminga barcha profillarni o'qish/yozish ruxsati"
   on public.profiles for all
   using ( 
-    exists (
-      select 1 from public.profiles
-      where profiles.id = auth.uid() and (profiles.is_admin = true or profiles.role = 'admin')
-    )
+    coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
   );
 
 -- 2. SEMESTRLAR, MAVZULAR, SAVOLLAR, ATLAS, LATIN TERMINLARI, E'LONLAR, SOZLAMALAR (O'qish barchaga, yozish faqat adminga)
 create policy "Barcha semestrlarni ko'ra oladi" on public.semesters for select using (true);
 create policy "Faqat Admin semestrlarni tahrirlay oladi" on public.semesters for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha mavzularni ko'ra oladi" on public.topics for select using (true);
 create policy "Faqat Admin mavzularni tahrirlay oladi" on public.topics for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha testlarni ko'ra oladi" on public.quizzes for select using (true);
 create policy "Faqat Admin testlarni tahrirlay oladi" on public.quizzes for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha atlaslarni ko'ra oladi" on public.atlas for select using (true);
 create policy "Faqat Admin atlaslarni tahrirlay oladi" on public.atlas for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha 3D modellarni ko'ra oladi" on public.anatomy_models for select using (true);
 create policy "Faqat Admin 3D modellarni tahrirlay oladi" on public.anatomy_models for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and (profiles.is_admin = true or profiles.role = 'admin'))
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha latin terminlarini ko'ra oladi" on public.latin_terms for select using (true);
 create policy "Faqat Admin latin terminlarini tahrirlay oladi" on public.latin_terms for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha e'lonlarni ko'ra oladi" on public.announcements for select using (true);
 create policy "Faqat Admin e'lonlarni tahrirlay oladi" on public.announcements for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 create policy "Barcha sozlamalarni ko'ra oladi" on public.app_settings for select using (true);
 create policy "Faqat Admin sozlamalarni tahrirlay oladi" on public.app_settings for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 -- 3. TO'LOVLAR (Foydalanuvchi faqat o'zinikini ko'ra/yarata oladi, admin hammasini tahrir qila oladi)
 create policy "Foydalanuvchi o'z to'lovlarini ko'radi" on public.payments for select using (auth.uid() = user_id);
-create policy "Foydalanuvchi to'lov ariza bera oladi" on public.payments for insert with check (auth.uid() = user_id);
+create policy "Foydalanuvchi to'lov ariza bera oladi" on public.payments for insert with check (auth.uid() = user_id and status = 'pending'
+  and id = auth.uid()::text || '_' || semester_id::text
+  and semester_id in (1,2,3,99) and admin_note is null);
 create policy "Faqat Admin barcha to'lovlarni boshqaradi" on public.payments for all using (
-  exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.is_admin = true)
+  coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
 
@@ -231,7 +231,7 @@ create policy "Faqat Admin barcha to'lovlarni boshqaradi" on public.payments for
 --            AVTOMATIK PROFILLAR SINXRONIZATSIYASI (TRIGGER)
 -- ====================================================================
 -- Har gal yangi foydalanuvchi ro'yxatdan o'tganda public.profiles jadvalida 
--- avtomatik qator yaratish. Bosh admin pochtasiga ko'ra avtomatik is_admin qilish.
+-- avtomatik qator yaratish. Admin roli faqat server boshqaradigan app_metadata orqali beriladi.
 
 create or replace function public.handle_new_user()
 returns trigger as $$
@@ -239,13 +239,8 @@ declare
   is_admin_check boolean;
   role_check text;
 begin
-  if new.email = 'asadbekistamov99::gmail.com' or new.email = 'asadbekistamov99@gmail.com' then
-    is_admin_check := true;
-    role_check := 'admin';
-  else
-    is_admin_check := false;
-    role_check := 'user';
-  end if;
+  is_admin_check := false;
+  role_check := 'user';
 
   insert into public.profiles (id, email, display_name, photo_url, is_admin, role, purchased_semesters, is_blocked)
   values (
@@ -260,7 +255,22 @@ begin
   );
   return new;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = '';
+
+-- Keep profile entitlements immutable for ordinary users, including via REST.
+create or replace function public.guard_profile_fields()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if current_user in ('anon','authenticated') and not (coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin')
+    and (to_jsonb(new) - array['display_name','photo_url','updated_at'])
+      is distinct from (to_jsonb(old) - array['display_name','photo_url','updated_at']) then
+    raise exception 'Protected profile fields' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger guard_profile_fields before update on public.profiles
+for each row execute function public.guard_profile_fields();
 
 create or replace trigger on_auth_user_created
   after insert on auth.users
@@ -278,9 +288,9 @@ values
   ('presentations', 'presentations', true, 262144000, array['application/pdf', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/octet-stream']),
   ('lectures', 'lectures', true, 262144000, array['application/pdf', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/octet-stream']),
   ('atlas_models', 'atlas_models', true, 262144000, null),
-  ('payments', 'payments', true, 31457280, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+  ('payments', 'payments', false, 31457280, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 on conflict (id) do update set 
-  public = true,
+  public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
@@ -288,20 +298,20 @@ on conflict (id) do update set
 drop policy if exists "Storage: Public Read Access" on storage.objects;
 create policy "Storage: Public Read Access"
   on storage.objects for select
-  using ( bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
+  using (bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models') or (bucket_id = 'payments' and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'));
 
 drop policy if exists "Storage: Public Upload Access" on storage.objects;
 create policy "Storage: Public Upload Access"
   on storage.objects for insert
-  with check ( bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
+  with check ( (coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin') and bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
 
 drop policy if exists "Storage: Public Update Access" on storage.objects;
 create policy "Storage: Public Update Access"
   on storage.objects for update
-  using ( bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
+  using ( (coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin') and bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
 
 drop policy if exists "Storage: Public Delete Access" on storage.objects;
 create policy "Storage: Public Delete Access"
   on storage.objects for delete
-  using ( bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
+  using ( (coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin') and bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models', 'payments') );
 

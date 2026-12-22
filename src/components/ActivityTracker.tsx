@@ -14,6 +14,10 @@ interface ActivityTrackerProps {
 }
 
 export function getFriendlyPageTitle(pathname: string): string {
+  if (pathname === '/student') return 'Talaba kabineti';
+  if (pathname === '/midterm') return 'Oraliq nazorat mashqi';
+  if (pathname === '/models/eye') return 'Bulbus oculi • 3D';
+  if (pathname === '/cases') return 'Klinik mashqlar';
   if (pathname === '/') return 'Bosh sahifa';
   if (pathname === '/semester/1') return '1-Semestr: Tayanch-harakat tizimi';
   if (pathname === '/semester/2') return '2-Semestr: Ichki a’zolar va tizimlar';

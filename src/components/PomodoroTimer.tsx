@@ -1,3 +1,4 @@
+import {useLocation} from 'react-router-dom';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -250,11 +251,13 @@ export default function PomodoroTimer({ user }: PomodoroTimerProps) {
   }, [todaySessions]);
 
   const IconComp = MODE_CONFIGS[mode].icon;
+  const {pathname}=useLocation();
+  const inline = ['/student','/teacher','/midterm','/cases','/models','/models/eye'].includes(pathname);
 
   return (
     <>
       {/* Floating Widget Launcher (Bottom Left) */}
-      <div className="fixed bottom-5 left-5 z-40 font-sans">
+      <div className={inline ? 'flex justify-center pb-6 font-sans' : 'fixed bottom-5 left-5 z-40 font-sans'}>
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}

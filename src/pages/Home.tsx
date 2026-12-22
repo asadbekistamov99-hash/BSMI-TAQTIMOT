@@ -38,7 +38,7 @@ export default function Home({ isAdmin: isAdminProp, user }: { isAdmin?: boolean
   const [topicsCounts, setTopicsCounts] = useState<Record<number, number>>({ 1: 13, 2: 13, 3: 13 });
   const [completedTopics, setCompletedTopics] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const isAdmin = isAdminProp ?? !!localStorage.getItem('adminToken');
+  const isAdmin = isAdminProp === true;
 
   const sem1Total = topicsCounts[1] || 13;
   const sem2Total = topicsCounts[2] || 13;

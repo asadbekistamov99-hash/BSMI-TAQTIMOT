@@ -921,7 +921,7 @@ export function getCuratedQuizzesForTopic(topic: any): Quiz[] {
 
   // The 5th cranial-nerve lesson uses the teacher-provided PDF test bank,
   // replacing the generic 30-question bank for this topic only.
-  if (sem === 3 && order === 10) {
+  if (sem === 3 && (order === 10 || order === 110)) {
     return TRIGEMINAL_PDF_QUIZ.map((q, idx) => ({
       id: `pdf_s3_t10_quiz_${idx + 1}`,
       topicId: topic.id || 'sem_3_top_10',
@@ -950,41 +950,17 @@ export function getCuratedQuizzesForTopic(topic: any): Quiz[] {
     found = SEMESTER_1_QUIZZES.find(item => item.topicOrder === order) ||
             SEMESTER_1_QUIZZES.find(item => item.topicKeywords.some(kw => title.includes(kw.toLowerCase())));
   } else if (sem === 2) {
-    const s2Order = order >= 14 ? order : (order > 0 ? order + 13 : 14);
+    const s2Order = order >= 14 ? order : (order > 0 ? order + 13 : 0);
     found = SEMESTER_2_QUIZZES.find(item => item.topicOrder === s2Order || item.topicOrder === order) ||
             SEMESTER_2_QUIZZES.find(item => item.topicKeywords.some(kw => title.includes(kw.toLowerCase())));
   } else if (sem === 3) {
-    const s3Order = order >= 100 ? order : (order > 0 ? 100 + order : 101);
+    const s3Order = order >= 100 ? order : (order > 0 ? 100 + order : 0);
     found = SEMESTER_3_QUIZZES.find(item => item.topicOrder === s3Order || item.topicOrder === order) ||
             SEMESTER_3_QUIZZES.find(item => item.topicKeywords.some(kw => title.includes(kw.toLowerCase())));
   }
 
-  // 2. Fallback to full curated collection
-  if (!found) {
-    found = ALL_CURATED_QUIZZES.find(item =>
-      item.topicKeywords.some(kw => title.includes(kw.toLowerCase()))
-    );
-  }
-
-  // 3. Fallback to TOPIC_CURATED_QUIZZES
-  if (!found) {
-    if (sem === 3) {
-      found = TOPIC_CURATED_QUIZZES.find(item => item.topicOrder === (100 + order));
-    } else {
-      found = TOPIC_CURATED_QUIZZES.find(item => item.topicOrder === order);
-    }
-  }
-
-  // 4. Default fallback: first topic of semester
-  if (!found) {
-    if (sem === 2 && SEMESTER_2_QUIZZES.length > 0) {
-      found = SEMESTER_2_QUIZZES[0];
-    } else if (sem === 3 && SEMESTER_3_QUIZZES.length > 0) {
-      found = SEMESTER_3_QUIZZES[0];
-    } else {
-      found = SEMESTER_1_QUIZZES[0] || TOPIC_CURATED_QUIZZES[0];
-    }
-  }
+  // Never grade a student on a different lesson.
+  if (!found) return [];
 
   return found.quizzes.map((q, idx) => ({
     id: `curated_${sem}_${order || 'gen'}_${idx}`,

@@ -1,0 +1,11 @@
+{
+  "indexes": [{
+    "collectionGroup": "case_results",
+    "queryScope": "COLLECTION",
+    "fields": [
+      {"fieldPath":"teacherId","order":"ASCENDING"},
+      {"fieldPath":"createdAt","order":"DESCENDING"}
+    ]
+  }],
+  "fieldOverrides": []
+}
