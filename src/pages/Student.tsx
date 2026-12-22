@@ -1,6 +1,8 @@
+import {googleSessionUid} from '../lib/googleSession';
 import {GraduationCap,ChartColumn,BookMarked,History} from 'lucide-react';
 import {StudyHeader,studyLayout,studyCard as panel,studyTitle,studyAction} from '../components/StudyHeader';
-import StudentLogin from '../components/StudentLogin';
+import {auth,googleProvider} from '../lib/firebase';
+import {onIdTokenChanged,signInWithPopup,signInWithRedirect} from 'firebase/auth';
 import HistorySync from '../components/HistorySync';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -14,6 +16,49 @@ const date=(iso:string)=>new Date(iso).toLocaleString('uz-UZ',{dateStyle:'short'
 
 export default function Student({user}:{user:any}) {
   const uid=studentId(user);
+  const [verified,setVerified]=useState<string>();
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let generation=0;
+    const unsubscribe=onIdTokenChanged(auth,async current=>{
+      const n=++generation;
+      try {
+        const id=await googleSessionUid(uid,current);
+        if(n===generation) setVerified(id);
+      } catch {
+        if(n===generation) {
+          setVerified(undefined);
+          setError('Kirishni tekshirib bo‘lmadi. Internet aloqasini tekshiring.');
+        }
+      }
+    });
+    return ()=>{generation++;unsubscribe()};
+  },[uid]);
+  async function login(){
+    setPending(true);
+    setError('');
+    try {
+      await signInWithPopup(auth,googleProvider);
+    } catch(e:any) {
+      if(e.code==='auth/popup-blocked'){
+        try { await signInWithRedirect(auth,googleProvider); return; } catch {}
+      }
+      setError('Google orqali kirish yakunlanmadi. Qayta urinib ko‘ring.');
+    } finally {setPending(false)}
+  }
+  if(uid && verified===uid && auth.currentUser?.uid===uid) return <Dashboard user={user} uid={uid}/>;
+  return <section className={studyLayout}>
+    <StudyHeader icon={GraduationCap} eyebrow="BSMI Anatomy" title="Talaba kabineti"
+      actions={<button className={studyAction} disabled={pending} onClick={login}>{pending?'Kirilmoqda…':'Google orqali kirish'}</button>}>
+      <p>Shaxsiy natijalar va o‘qish tarixini ko‘rish uchun Google hisobingiz bilan kiring.</p>
+      {error && <p role="alert">{error}</p>}
+    </StudyHeader>
+    <Link to="/cases" className="font-bold text-brand-accent">Klinik mashqlarga o‘tish →</Link>
+  </section>;
+}
+
+function Dashboard({user,uid}:{user:any;uid:string}) {
   const [filter,setFilter]=useState(0);
   const [query,setQuery]=useState('');
   const [rows,setRows]=useState<Attempt[]>([]);
@@ -59,14 +104,14 @@ export default function Student({user}:{user:any}) {
     [Clock,'Jami faol vaqt',minutes?minutes+' daq':Math.floor(ms/1000)+' soniya']
   ] as const;
   return <section lang="uz" className={studyLayout}>
-    <StudyHeader icon={GraduationCap} eyebrow="Talaba kabineti" title={user?.displayName || 'Mehmon'} actions={<>
+    <StudyHeader icon={GraduationCap} eyebrow="Talaba kabineti" title={user?.displayName || 'Talaba'} actions={<>
       <Link to="/teacher" className="text-sm font-bold px-4 py-3 rounded-xl border border-white/25 hover:bg-white/10">O‘qituvchi kabineti</Link>
       <Link to="/midterm" className={studyAction}>Oraliq nazorat mashqi <ArrowRight size={17}/></Link>
     </>}>
-      <p>{uid ? 'Test natijalari hisob bilan sinxronlanadi. Faol vaqt shu qurilmada hisoblanadi.' : 'Natijalar varaq yopilguncha saqlanadi. Shaxsiy tarix uchun tizimga kiring.'}</p>
+      <p>Test natijalari hisob bilan sinxronlanadi. Faol vaqt shu qurilmada hisoblanadi.</p>
       {uid && <p className="mt-1 font-bold">{active.length?'Ochiq semestrlar · '+active.join(', '):'Faol semestr obunasi yo‘q'}</p>}
     </StudyHeader>
-    {uid ? <HistorySync uid={uid}/> : <StudentLogin/>}
+    <HistorySync uid={uid}/>
     {error && <p role="alert" className="p-4 bg-amber-50">Saqlangan ma’lumotlarni to‘liq o‘qib bo‘lmadi. Brauzer xotirasini tekshiring.</p>}
     <div className="grid grid-cols-2 sm:inline-flex gap-1 rounded-2xl border border-brand-border bg-brand-card p-1">{[0,1,2,3].map(n=><button key={n} aria-pressed={filter===n} onClick={()=>{setFilter(n);setLimit(10)}}
       className="rounded-xl px-4 py-2.5 text-sm hover:bg-brand-bg font-bold aria-pressed:bg-brand-primary aria-pressed:text-white">{n?n+'-semestr':'Barchasi'}</button>)}</div>
