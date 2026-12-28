@@ -7,6 +7,7 @@ import { dbService, isSupabaseEnabled } from '../lib/dbService';
 import { getActiveUserAiKey } from '../lib/userAiKey';
 import { Quiz, Topic } from '../types';
 import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
+import { ALL_39_TOPICS } from '../data/allSemesterTopics';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Award, Lock, Clock, Sparkles, Languages } from 'lucide-react';
 import PaymentModal from '../components/PaymentModal';
@@ -248,7 +249,12 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
 
       try {
         // Fetch topic first to know the semester
-        const topicData = await dbService.getTopicDetail(topicId);
+        // Built-in lessons may be missing from the database or unreachable; the lesson page still shows them.
+        const topicData = await dbService.getTopicDetail(topicId).catch(err => {
+          const builtIn = ALL_39_TOPICS.find(t => t.id === topicId);
+          if (!builtIn) throw err;
+          return builtIn;
+        });
         if (!active) return;
         if (topicData) {
           setTopic(topicData);
