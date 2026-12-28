@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {ALL_39_TOPICS} from '../src/data/allSemesterTopics.ts';
 import {getCuratedQuizzesForTopic} from '../src/data/topicQuizzesData.ts';
-import {history,mark,practice,record,stats,studentId} from '../src/lib/study.ts';
+import {activity,history,mark,practice,record,stats,studentId} from '../src/lib/study.ts';
 
 for(const semester of [1,2,3]) test('semester '+semester+' practice preserves keys and covers multiple topics',()=>{
   const groups=ALL_39_TOPICS.filter(t=>t.semester===semester).map(t=>
@@ -46,4 +46,19 @@ test('weighted accuracy distinguishes an empty history from zero correct answers
   assert.equal(stats([]).percent,null);
   assert.equal(stats([{score:0,total:2}]).percent,0);
   assert.deepEqual(stats([{score:1,total:1},{score:0,total:3}]),{score:1,total:4,percent:25});
+});
+
+test('leaderboard activity reads what the study pages store for that account',()=>{
+  const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};};
+  const saved=[globalThis.localStorage,globalThis.sessionStorage];
+  globalThis.localStorage=store();globalThis.sessionStorage=store();
+  try{
+    assert.equal(record('u1',{id:'a',topicId:'t',topicNameUz:'T',score:1,total:2,date:'2026-01-01'}),true);
+    localStorage.setItem('anatomy_completed_topics_u1','[{"topicId":"t"},{"topicId":"x"}]');
+    localStorage.setItem('pomodoro_sessions_u1','[{"durationMinutes":25},{"durationMinutes":50},{}]');
+    assert.deepEqual(activity({uid:'u1'}),{quizzes:1,topics:2,minutes:75});
+    assert.deepEqual(activity({uid:'u2'}),{quizzes:0,topics:0,minutes:0});
+    localStorage.setItem('anatomy_completed_topics_u1','{broken');
+    assert.equal(activity({uid:'u1'}).topics,0);
+  }finally{[globalThis.localStorage,globalThis.sessionStorage]=saved;}
 });
