@@ -1,5 +1,8 @@
 import { chatAccess } from './server/chatAccess.js';
 import { installAdminAuth } from './server/adminAuth.js';
+import {
+  cacheSet, chatInputError, perClientLimit, recentHistory, MAX_QUIZ_CHARS, MAX_THEORY_CHARS
+} from './server/aiLimits.js';
 import express from 'express';
 import path from 'path';
 import crypto from 'crypto';
@@ -41,10 +44,12 @@ export async function createServerApp() {
   // Baseline response hardening. HSTS is only emitted in production because
   // local development is served over HTTP.
   app.disable('x-powered-by');
+  // Vercel's edge sets X-Forwarded-For. Without this every visitor shares one rate-limit bucket.
+  if (process.env.VERCEL) app.set('trust proxy', 1);
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     res.setHeader('Content-Security-Policy', [
       "default-src 'self'",
@@ -140,7 +145,7 @@ export async function createServerApp() {
           const errorStr = `${error?.status || ''} ${error?.message || ''} ${JSON.stringify(error || {})}`.toLowerCase();
           const isInvalidKey = errorStr.includes('api_key_invalid') || errorStr.includes('api key not valid') || errorStr.includes('400');
           if (isInvalidKey) {
-            console.warn(`[AI GATEWAY] API key ${key.slice(0, 8)}... is invalid. Trying backup key...`);
+            console.warn(`[AI GATEWAY] API key #${candidateKeys.indexOf(key) + 1} is invalid. Trying backup key...`);
             break; // Skip to next candidate key
           }
 
@@ -184,6 +189,11 @@ export async function createServerApp() {
   };
 
   const {requireAdmin, hasSession} = installAdminAuth(app);
+
+  // Public AI calls spend the server's Gemini quota. The limit is generous because a whole
+  // classroom can share one IP; cached translations and personal keys are not counted.
+  const allowServerAi = perClientLimit(40);
+  const tooManyAiCalls = 'So‘rovlar ko‘paydi. Bir daqiqadan keyin qayta urining.';
 
   // API Routes
   app.get('/api/proxy', async (req: express.Request, res: any) => {
@@ -534,7 +544,8 @@ Natijani FAQAT JSON formatidagi massiv (array of objects) ko'rinishida ber. Hech
         : "Face ID xizmati sozlanmagan: serverda GEMINI_API_KEY (yoki GEMINI_API_KEYS) muhit o'zgaruvchisi yo'q."
     };
 
-    if (configured && String(req.query?.check || '') === 'key') {
+    // Key checks make real Gemini calls and describe the keys, so only an admin session gets them.
+    if (configured && String(req.query?.check || '') === 'key' && await hasSession(req.headers.cookie)) {
       const keys = getFaceIdKeys().slice(0, 5);
       const checks: Record<string, unknown>[] = [];
       for (let i = 0; i < keys.length; i++) {
@@ -619,6 +630,8 @@ Natijani FAQAT JSON formatidagi massiv (array of objects) ko'rinishida ber. Hech
         return denyClosed(400, (validation as { code: FaceDenyCode; reason: string }).code, (validation as { code: FaceDenyCode; reason: string }).reason);
       }
       const { enrolledImage, frames } = validation.value;
+
+      if (!allowServerAi(req)) return denyClosed(429, 'AI_UNAVAILABLE', tooManyAiCalls);
 
       if (!isFaceIdConfigured()) {
         return denyClosed(503, 'AI_NOT_CONFIGURED', "Face ID xizmati serverda sozlanmagan (GEMINI_API_KEY yo'q). Iltimos, administratorga xabar bering.");
@@ -899,7 +912,7 @@ DIQQAT:
     }
   });
 
-  app.post('/api/generate-study-guide', async (req: express.Request, resValue: any) => {
+  app.post('/api/generate-study-guide', requireAdmin, async (req: express.Request, resValue: any) => {
     const startTime = Date.now();
     try {
       const { topicTitle, theoryText, language = 'uz', userKey } = req.body;
@@ -1016,8 +1029,11 @@ Materialni faqat Markdown formatida va foydalanuvchi tilida qaytar.`;
     const startTime = Date.now();
     try {
       const { text, language, userKey } = req.body;
-      if (!text) {
+      if (!text || typeof text !== 'string') {
         return resValue.status(400).json({ error: 'Matn kiritilmagan' });
+      }
+      if (text.length > MAX_THEORY_CHARS) {
+        return resValue.status(413).json({ error: 'Matn tarjima uchun juda uzun.' });
       }
 
       let keysOverride: string[] | undefined;
@@ -1042,6 +1058,8 @@ Materialni faqat Markdown formatida va foydalanuvchi tilida qaytar.`;
           theoryTranslationCache.delete(cacheKey);
         }
       }
+
+      if (!keysOverride && !allowServerAi(req)) return resValue.status(429).json({ error: tooManyAiCalls });
 
       // 2. High-speed parallel generation for < 10s guarantee
       const chunks = splitTextIntoBalancedChunks(text, 2200);
@@ -1068,12 +1086,7 @@ ${chunkText}`;
               }
             }, 2, 400, keysOverride);
 
-            // 35s timeout safeguard per chunk
-            const timeoutPromise = new Promise<never>((_, reject) => 
-              setTimeout(() => reject(new Error('Translation timeout')), 35000)
-            );
-
-            const response: any = await Promise.race([genPromise, timeoutPromise]);
+            const response: any = await withTimeout(genPromise, 35000, 'Translation');
             if (response?.text && response.text.trim().length > 0) {
               const resTrim = response.text.trim();
               const isNotIdentical = resTrim !== chunkText.trim();
@@ -1101,7 +1114,7 @@ ${chunkText}`;
       }
 
       // Store in memory cache
-      theoryTranslationCache.set(cacheKey, translatedText);
+      cacheSet(theoryTranslationCache, cacheKey, translatedText);
       const durationMs = Date.now() - startTime;
       console.log(`[AI TRANSLATOR] Theory translation finished in ${durationMs}ms`);
 
@@ -1132,11 +1145,14 @@ ${chunkText}`;
       console.log(`[AI TRANSLATOR] Translating ${quizzes.length} quizzes to ${targetLang}`);
 
       const inputJSON = JSON.stringify(quizzes.map(q => ({
-        id: q.id,
-        question: q.question,
-        options: q.options || [],
-        explanation: q.explanation || ''
+        id: q?.id,
+        question: q?.question,
+        options: q?.options || [],
+        explanation: q?.explanation || ''
       })), null, 2);
+      if (inputJSON.length > MAX_QUIZ_CHARS) {
+        return resValue.status(413).json({ error: 'Savollar tarjima uchun juda ko‘p.' });
+      }
 
       // 1. Instant Cache Lookup (< 1ms)
       const quizCacheKey = `${language}:${crypto.createHash('md5').update(inputJSON).digest('hex')}`;
@@ -1150,6 +1166,8 @@ ${chunkText}`;
           quizTranslationCache.delete(quizCacheKey);
         }
       }
+
+      if (!keysOverride && !allowServerAi(req)) return resValue.status(429).json({ error: tooManyAiCalls });
 
       const prompt = `You are a professional medical and anatomical translator. 
 Translate the following array of anatomical quizzes into ${targetLang}. The source language could be Uzbek, Russian, or English.
@@ -1185,15 +1203,13 @@ ${inputJSON}`;
             }
           }, 2, 400, keysOverride);
 
-          // 35s timeout safeguard
-          const timeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('Quiz translation timeout')), 35000)
-          );
-
-          const response: any = await Promise.race([genPromise, timeoutPromise]);
+          const response: any = await withTimeout(genPromise, 35000, 'Quiz translation');
           if (response?.text) {
             const parsed = JSON.parse(response.text);
-            if (Array.isArray(parsed) && (language !== 'ru' || /[а-яА-ЯёЁ]/.test(parsed[0]?.question || ''))) {
+            // Answers are matched by option position, so a reshaped reply would mark right answers wrong.
+            const sameShape = Array.isArray(parsed) && parsed.length === quizzes.length && parsed.every(
+              (p, i) => (!quizzes[i]?.id || String(p?.id) === String(quizzes[i].id)) && (p?.options?.length ?? 0) === (quizzes[i]?.options?.length ?? 0));
+            if (sameShape && (language !== 'ru' || /[а-яА-ЯёЁ]/.test(parsed[0]?.question || ''))) {
               translatedQuizzes = parsed;
               break;
             }
@@ -1207,7 +1223,7 @@ ${inputJSON}`;
         throw new Error('AI translation did not return valid quizzes.');
       }
 
-      quizTranslationCache.set(quizCacheKey, translatedQuizzes);
+      cacheSet(quizTranslationCache, quizCacheKey, translatedQuizzes);
       const durationMs = Date.now() - startTime;
       console.log(`[AI TRANSLATOR] Quizzes translation finished in ${durationMs}ms`);
 
@@ -1289,6 +1305,8 @@ ${inputJSON}`;
 
     const startTime = Date.now();
     const { message, history, images, userKey } = req.body;
+    const inputError = chatInputError(message, images);
+    if (inputError) return resValue.status(400).json({ error: inputError });
 
     // Shaxsiy kalit kelgan bo'lsa: tozalab tekshiramiz va to'g'ridan-to'g'ri ishlatamiz
     let keysOverride: string[] | undefined;
@@ -1302,25 +1320,8 @@ ${inputJSON}`;
 
     try {
       
-      const contents = [];
-      if (Array.isArray(history) && history.length > 0) {
-        let foundUser = false;
-        for (const m of history) {
-          if (!foundUser && m.role === 'user') {
-            foundUser = true;
-          }
-          if (foundUser) {
-            const cleanedParts = m.parts
-              .filter((p: any) => p && typeof p.text === 'string')
-              .map((p: any) => ({ text: p.text }));
-            
-            if (cleanedParts.length > 0) {
-              contents.push({ role: m.role, parts: cleanedParts });
-            }
-          }
-        }
-      }
-      
+      const contents: any[] = recentHistory(history);
+
       const currentParts: any[] = [{ text: message }];
       
       if (Array.isArray(images) && images.length > 0) {
