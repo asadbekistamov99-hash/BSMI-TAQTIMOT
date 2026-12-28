@@ -85,10 +85,14 @@ export default function PaymentModal({ semesterId, user, onClose, onSuccess }: P
     ? { number: "5614686106224101", type: "Uzcard / Humo", owner: "Istamov Asadbek" }
     : { number: "4916990332688958", type: "Visa", owner: "Istamov Asadbek" };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("Nusxalab bo'lmadi. Raqamni qo'lda ko'chiring.");
+    }
   };
 
   const handlePayment = async () => {
@@ -128,7 +132,7 @@ export default function PaymentModal({ semesterId, user, onClose, onSuccess }: P
       console.error("Payment error detail:", error);
       let msg = "Xatolik yuz berdi";
       if (error.code === 'permission-denied') {
-        msg = "Ruxsat etilmadi. Iltimos, asadbekistamov99@gmail.com orqali kiring.";
+        msg = "Yangi ariza qabul qilinmadi: bu bo'lim bo'yicha avvalgi arizangiz ko'rib chiqilgan. Iltimos, admin bilan bog'laning.";
       } else if (error.message) {
         msg += ": " + error.message;
       }
@@ -150,7 +154,7 @@ export default function PaymentModal({ semesterId, user, onClose, onSuccess }: P
             <h4 className="text-[10px] font-black text-brand-accent uppercase tracking-[0.4em] mb-2">Manual To'lov</h4>
             <h2 className="text-2xl font-black text-brand-primary tracking-tighter uppercase">{titleText}</h2>
           </div>
-          <button onClick={onClose} className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-brand-border text-brand-primary hover:text-red-500 transition-all">
+          <button onClick={onClose} aria-label="Yopish" className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-brand-border text-brand-primary hover:text-red-500 transition-all">
             <X size={20} />
           </button>
         </div>
@@ -219,6 +223,7 @@ export default function PaymentModal({ semesterId, user, onClose, onSuccess }: P
                     </h3>
                     <button 
                       onClick={() => copyToClipboard(cardDetails.number)}
+                      aria-label="Karta raqamini nusxalash"
                       className="p-2 hover:bg-white/10 rounded-lg transition-colors"
                     >
                       {copied ? <ShieldCheck className="text-green-400" /> : <Copy size={18} />}
