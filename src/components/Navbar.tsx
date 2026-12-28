@@ -10,6 +10,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import GlobalSearch from './GlobalSearch';
 import { dbService } from '../lib/dbService';
 import { parseDate } from '../lib/dateUtils';
+import { escapeHtml } from '../lib/escapeHtml';
 import WeeklyStudyGoals from './WeeklyStudyGoals';
 
 interface NavbarProps {
@@ -277,8 +278,8 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
         const dateStr = new Date(item.completedAt).toLocaleDateString('uz-UZ');
         return `
           <tr>
-            <td style="font-weight: 600; color: #1e293b;">${title}</td>
-            <td><span class="badge badge-quiz">${item.semester}-Semestr</span></td>
+            <td style="font-weight: 600; color: #1e293b;">${escapeHtml(title)}</td>
+            <td><span class="badge badge-quiz">${escapeHtml(item.semester)}-Semestr</span></td>
             <td style="color: #64748b; font-size: 11px;">${dateStr}</td>
           </tr>
         `;
@@ -311,10 +312,10 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
         if (percentage >= 90) badgeClass = 'badge-perfect';
         return `
           <tr>
-            <td style="font-weight: 600; color: #1e293b;">${title}</td>
-            <td><span class="badge badge-quiz">${item.semester}-Semestr</span></td>
-            <td style="font-weight: 600; text-align: center; font-family: monospace;">${item.score}/${item.total}</td>
-            <td><span class="badge ${badgeClass}" style="font-family: monospace; font-weight: 800;">${percentage}%</span></td>
+            <td style="font-weight: 600; color: #1e293b;">${escapeHtml(title)}</td>
+            <td><span class="badge badge-quiz">${escapeHtml(item.semester)}-Semestr</span></td>
+            <td style="font-weight: 600; text-align: center; font-family: monospace;">${escapeHtml(item.score)}/${escapeHtml(item.total)}</td>
+            <td><span class="badge ${badgeClass}" style="font-family: monospace; font-weight: 800;">${escapeHtml(percentage)}%</span></td>
             <td style="color: #64748b; font-size: 11px;">${dateStr}</td>
           </tr>
         `;
@@ -337,11 +338,11 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
       `;
     }
 
-    const docLogoUrl = settings?.logoUrl || "https://api.iconify.design/healthicons:anatomy-outline.svg?color=38bdf8";
-    const docSiteName = settings?.siteName || "BSMI Anatomy";
-    const docTagline = settings?.tagline || "Virtual Study Workspace";
-    const docUserName = user.displayName || 'Talaba';
-    const docUserEmail = user.email || '';
+    const docLogoUrl = escapeHtml(settings?.logoUrl || "https://api.iconify.design/healthicons:anatomy-outline.svg?color=38bdf8");
+    const docSiteName = escapeHtml(settings?.siteName || "BSMI Anatomy");
+    const docTagline = escapeHtml(settings?.tagline || "Virtual Study Workspace");
+    const docUserName = escapeHtml(user.displayName || 'Talaba');
+    const docUserEmail = escapeHtml(user.email || '');
     const docUserUid = user.uid;
 
     printWindow.document.write(`

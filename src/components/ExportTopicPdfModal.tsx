@@ -5,6 +5,7 @@ import {
   Presentation, ChevronRight
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { escapeHtml } from '../lib/escapeHtml';
 import bsmiLogo from '../assets/images/bsmi.webp';
 
 interface ExportTopicPdfModalProps {
@@ -34,7 +35,7 @@ export default function ExportTopicPdfModal({ topic, isOpen, onClose }: ExportTo
       <!DOCTYPE html>
       <html>
       <head>
-        <title>${topicTitle} - BSMI Anatomiya Konspekti</title>
+        <title>${escapeHtml(topicTitle)} - BSMI Anatomiya Konspekti</title>
         <meta charset="utf-8" />
         <style>
           @page {
@@ -158,12 +159,12 @@ export default function ExportTopicPdfModal({ topic, isOpen, onClose }: ExportTo
           </div>
         </div>
 
-        <h2 class="topic-title">${topicTitle}</h2>
+        <h2 class="topic-title">${escapeHtml(topicTitle)}</h2>
 
         ${includeTheory ? `
           <div class="section">
             <div class="section-title">1. Nazariy Asoslar va Tavsif</div>
-            <div class="content-text">${topicDesc || "Mavzu bo‘yicha to‘liq anatomik konspekt va umumiy tuzilish."}</div>
+            <div class="content-text">${escapeHtml(topicDesc || "Mavzu bo‘yicha to‘liq anatomik konspekt va umumiy tuzilish.")}</div>
           </div>
         ` : ''}
 
@@ -181,9 +182,9 @@ export default function ExportTopicPdfModal({ topic, isOpen, onClose }: ExportTo
               <tbody>
                 ${latinTerms.map((t: any) => `
                   <tr>
-                    <td class="latin-col">${t.latin || t.term || t}</td>
-                    <td>${t.uzbek || t.meaning || "-"}</td>
-                    <td>${t.description || "-"}</td>
+                    <td class="latin-col">${escapeHtml(t.latin || t.term || t)}</td>
+                    <td>${escapeHtml(t.uzbek || t.meaning || "-")}</td>
+                    <td>${escapeHtml(t.description || "-")}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -196,7 +197,7 @@ export default function ExportTopicPdfModal({ topic, isOpen, onClose }: ExportTo
             <div class="section-title">3. Klinik va Topografik Eslatmalar (High-Yield Pearls)</div>
             ${clinicalPearls.map((c: any, i: number) => `
               <div style="margin-bottom: 8px; font-size: 12px; color: #334155;">
-                <strong>${i + 1}. ${c.title || c.diagnosis || "Klinik Holat"}:</strong> ${c.description || c.scenario || c}
+                <strong>${i + 1}. ${escapeHtml(c.title || c.diagnosis || "Klinik Holat")}:</strong> ${escapeHtml(c.description || c.scenario || c)}
               </div>
             `).join('')}
           </div>
@@ -207,10 +208,10 @@ export default function ExportTopicPdfModal({ topic, isOpen, onClose }: ExportTo
             <div class="section-title">4. Imtihon Nazorat Testlari (${quizzes.length} ta)</div>
             ${quizzes.map((q: any, i: number) => `
               <div class="quiz-card">
-                <div class="quiz-q">${i + 1}. ${q.question}</div>
+                <div class="quiz-q">${i + 1}. ${escapeHtml(q.question)}</div>
                 <div class="quiz-opts">
                   ${(q.options || []).map((opt: string, optI: number) => `
-                    <div>${String.fromCharCode(65 + optI)}) ${opt} ${optI === (q.correctAnswer ?? q.correctIndex) ? '<strong>(✓ To‘g‘ri javob)</strong>' : ''}</div>
+                    <div>${String.fromCharCode(65 + optI)}) ${escapeHtml(opt)} ${optI === (q.correctAnswerIndex ?? q.correctAnswer ?? q.correctIndex) ? '<strong>(✓ To‘g‘ri javob)</strong>' : ''}</div>
                   `).join('')}
                 </div>
               </div>
@@ -257,7 +258,7 @@ export default function ExportTopicPdfModal({ topic, isOpen, onClose }: ExportTo
       quizzes.forEach((q: any, i: number) => {
         md += `### ${i + 1}. ${q.question}\n`;
         (q.options || []).forEach((opt: string, optI: number) => {
-          md += `- [${optI === (q.correctAnswer ?? q.correctIndex) ? 'x' : ' '}] ${opt}\n`;
+          md += `- [${optI === (q.correctAnswerIndex ?? q.correctAnswer ?? q.correctIndex) ? 'x' : ' '}] ${opt}\n`;
         });
       });
     }
