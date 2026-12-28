@@ -50,9 +50,11 @@ service cloud.firestore {
       allow create: if isSignedIn() && (
         (request.auth.uid == userId && 
          request.resource.data.get('expiryDate', null) == null &&
-         request.resource.data.get('purchasedSemesters', []) == [] && request.resource.data.isAdmin == false &&
-         request.resource.data.role == 'user' && 
-         request.resource.data.isBlocked == false) || 
+         request.resource.data.get('purchasedSemesters', []) == [] &&
+         // The first Google sign-in may save the profile before these fields are set.
+         request.resource.data.get('isAdmin', false) == false &&
+         request.resource.data.get('role', 'user') == 'user' &&
+         request.resource.data.get('isBlocked', false) == false) || 
         isAdmin()
       );
       
@@ -94,7 +96,7 @@ service cloud.firestore {
         function owner() {
           return isSignedIn() && request.auth.uid == userId
             && request.auth.token.firebase.sign_in_provider != 'anonymous'
-            && get(/databases/$(database)/documents/users/$(userId)).data.isBlocked == false;
+            && get(/databases/$(database)/documents/users/$(userId)).data.get('isBlocked', false) == false;
         }
         function validAttempt() {
           let d = request.resource.data;
