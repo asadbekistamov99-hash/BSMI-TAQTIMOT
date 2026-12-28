@@ -1,5 +1,5 @@
 import { semesters } from '../lib/entitlements';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '@google/model-viewer';
 import { doc, getDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
@@ -370,8 +370,11 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
     return true;
   };
 
+  // A slow reply for the previous topic or language must not replace the current text.
+  const translateRequest = useRef(0);
   const handleTranslateTheory = async (targetLang = language) => {
     if (!topic) return;
+    const request = ++translateRequest.current;
     setIsTranslating(true);
     setTransError(null);
     const startT = Date.now();
@@ -394,6 +397,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
         throw new Error(errJson.error || 'Translation API failed');
       }
       const data = await response.json();
+      if (request !== translateRequest.current) return;
       if (data.translatedText && isValidTheoryTranslation(data.translatedText, targetLang, uzText)) {
         setTranslatedTheory(data.translatedText);
         setTranslationDuration(Math.round((Date.now() - startT) / 100) / 10);
@@ -403,15 +407,17 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
         throw new Error('Matn tarjima qilinmadi yoki original tilda qaytdi');
       }
     } catch (err: any) {
+      if (request !== translateRequest.current) return;
       console.error("AI Translation error:", err);
       setTransError(targetLang === 'ru' ? 'Ошибка перевода ИИ. Пожалуйста, попробуйте еще раз.' : 'AI translation failed. Please try again.');
     } finally {
-      setIsTranslating(false);
+      if (request === translateRequest.current) setIsTranslating(false);
     }
   };
 
   // Automatic translation within 10 seconds whenever language is switched
   useEffect(() => {
+    translateRequest.current++;
     if (topic && language !== 'uz') {
       const uzText = topic.theory?.uz || (typeof topic.theory === 'string' ? topic.theory : '');
       const cacheKey = `translated_theory_${topic.id}_${language}`;

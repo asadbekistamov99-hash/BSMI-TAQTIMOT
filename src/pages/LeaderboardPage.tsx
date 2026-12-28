@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import SEO from '../components/SEO';
+import { activity } from '../lib/study';
 
 export interface GroupMember {
   userId: string;
@@ -102,16 +103,14 @@ export default function LeaderboardPage({ user }: { user?: any }) {
   // Calculate current user's actual academic progress and score
   const getCurrentUserProgress = () => {
     try {
-      const completedTopics = JSON.parse(localStorage.getItem('completed_topics') || '[]');
-      const quizHistory = JSON.parse(localStorage.getItem('quiz_history') || '[]');
-      const pomodoroMinutes = parseInt(localStorage.getItem('bsmi_pomodoro_total_minutes') || '0', 10);
+      const { quizzes, topics, minutes: pomodoroMinutes } = activity(user);
       const streak = parseInt(localStorage.getItem('bsmi_study_streak_days') || '1', 10);
       const bonusScore = parseInt(localStorage.getItem('bsmi_mission_bonus_score') || '0', 10);
 
       // Score calculation for students: Quizzes (50 pts) + Pomodoro (2 pts/min) + Completed Topics (60 pts) + Streak Bonus
-      const calculatedScore = (quizHistory.length * 50) + 
+      const calculatedScore = (quizzes * 50) + 
                               Math.floor(pomodoroMinutes * 2) + 
-                              (completedTopics.length * 60) +
+                              (topics * 60) +
                               (streak * 20) +
                               bonusScore;
 
@@ -119,8 +118,8 @@ export default function LeaderboardPage({ user }: { user?: any }) {
 
       return {
         score: Math.max(calculatedScore, 50),
-        quizzesCompleted: quizHistory.length,
-        completedTopicsCount: completedTopics.length,
+        quizzesCompleted: quizzes,
+        completedTopicsCount: topics,
         pomodoroHours: pomodoroHrs,
         pomodoroMinutes: pomodoroMinutes,
         streakDays: streak
@@ -523,8 +522,13 @@ export default function LeaderboardPage({ user }: { user?: any }) {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      showToast(`Nusxalab bo'lmadi. Guruh kodi: ${text}`);
+      return;
+    }
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2500);
     showToast(`Guruh kodi nusxalandi: ${text}`);

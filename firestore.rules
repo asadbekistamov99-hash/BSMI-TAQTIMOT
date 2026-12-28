@@ -129,12 +129,14 @@ service cloud.firestore {
     match /academic_groups/{groupId} {
       allow read: if true;
       allow create: if isSignedIn();
-      allow update: if isSignedIn();
+      // Joining and leaving touch only the member list and its totals.
+      allow update: if isSignedIn() && (isAdmin() || resource.data.createdBy == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'totalScore', 'membersCount']));
       allow delete: if isAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
     }
 
     match /biometric_audit/{auditId} {
-      allow create: if true;
+      allow create: if isSignedIn() && (isAdmin() || request.resource.data.userId == request.auth.uid);
       allow read, update, delete: if isAdmin();
     }
     
@@ -177,16 +179,20 @@ service cloud.firestore {
     }
 
     match /payments/{paymentId} {
+      function newRequest() {
+        return request.resource.data.userId == request.auth.uid
+          && request.resource.data.semesterId in [1,2,3,99]
+          && paymentId == request.auth.uid + '_' + string(request.resource.data.semesterId)
+          && request.resource.data.status == 'pending'
+          && !('adminNote' in request.resource.data);
+      }
       allow get: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.semesterId in [1,2,3,99]
-        && paymentId == request.auth.uid + '_' + string(request.resource.data.semesterId)
-        && request.resource.data.status == 'pending'
-        && !('adminNote' in request.resource.data);
+      allow create: if isSignedIn() && newRequest();
       allow update: if isSignedIn() && (
-        isAdmin() || (
+        isAdmin() ||
+        // A rejected student may send a corrected request; an admin still has to approve it.
+        (resource.data.userId == request.auth.uid && resource.data.status == 'rejected' && newRequest()) || (
           resource.data.userId == request.auth.uid && 
           resource.data.status != 'approved' && 
           resource.data.status != 'completed' &&

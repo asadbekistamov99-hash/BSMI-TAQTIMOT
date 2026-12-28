@@ -27,3 +27,12 @@ export function maskGeminiKey(key: string): string {
   if (k.length <= 8) return '••••••••';
   return `${k.slice(0, 4)}${'•'.repeat(8)}${k.slice(-4)}`;
 }
+
+/**
+ * The key this browser holds for the account. A signed-in account never falls back to the
+ * shared "active" entry: on a shared computer that belongs to whoever used it before.
+ */
+export function localAiKey(uid: string | null | undefined, storage: Pick<Storage, 'getItem'>): string | null {
+  const value = storage.getItem(uid ? `bsmi_ai_key_${uid}` : 'bsmi_ai_key_active');
+  return value ? sanitizeGeminiKey(value) : null;
+}

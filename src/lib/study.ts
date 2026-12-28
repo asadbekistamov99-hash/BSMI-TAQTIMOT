@@ -38,6 +38,21 @@ export function record(uid:string|undefined, attempt:Attempt) {
   } catch { return false; }
 }
 
+/** Activity totals behind the leaderboard score, from the keys the study pages write. */
+export function activity(user:any) {
+  const uid=studentId(user);
+  const list=(key:string):any[]=>{
+    try { const rows=JSON.parse(studyStore(uid).getItem(key) || '[]'); return Array.isArray(rows) ? rows : []; }
+    catch { return []; }
+  };
+  const id=uid || 'guest';
+  return {
+    quizzes:list('anatomy_quiz_history_'+id).length,
+    topics:list('anatomy_completed_topics_'+id).length,
+    minutes:list('pomodoro_sessions_'+id).reduce((n,s)=>n+(Number(s?.durationMinutes) || 0),0)
+  };
+}
+
 export function stats(rows:Attempt[]) {
   const total=rows.reduce((n,r)=>n+r.total,0);
   const score=rows.reduce((n,r)=>n+r.score,0);

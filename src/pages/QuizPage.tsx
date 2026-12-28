@@ -7,6 +7,7 @@ import { dbService, isSupabaseEnabled } from '../lib/dbService';
 import { getActiveUserAiKey } from '../lib/userAiKey';
 import { Quiz, Topic } from '../types';
 import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
+import { ALL_39_TOPICS } from '../data/allSemesterTopics';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Award, Lock, Clock, Sparkles, Languages } from 'lucide-react';
 import PaymentModal from '../components/PaymentModal';
@@ -85,6 +86,9 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   }, [isTranslating]);
 
   useEffect(() => {
+    // A slow reply for the previous topic or language must not replace the current questions.
+    let stale = false;
+    setIsTranslating(false);
     const handleQuizTranslation = async () => {
       if (quizzes.length === 0) {
         setTranslatedQuizzes([]);
@@ -108,7 +112,9 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          const isValid = Array.isArray(parsed) && parsed.length === quizzes.length && (
+          const isValid = Array.isArray(parsed) && parsed.length === quizzes.length &&
+            // Answers are matched by option position; the quiz may have been edited since.
+            parsed.every((p, i) => p?.id === quizzes[i].id && (p.options?.length ?? 0) === (quizzes[i].options?.length ?? 0)) && (
             language !== 'ru' || /[а-яА-ЯёЁ]/.test(parsed[0]?.question || '')
           );
           if (isValid) {
@@ -144,6 +150,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
         }
 
         const data = await response.json();
+        if (stale) return;
         if (data.translatedQuizzes && Array.isArray(data.translatedQuizzes)) {
           setTranslatedQuizzes(data.translatedQuizzes);
           localStorage.setItem(cacheKey, JSON.stringify(data.translatedQuizzes));
@@ -151,6 +158,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
           throw new Error('Invalid translation format returned from AI');
         }
       } catch (err: any) {
+        if (stale) return;
         console.error("AI Quiz Translation error:", err);
         setTransError(
           language === 'uz'
@@ -160,11 +168,12 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
               : 'AI translation for quizzes failed. Showing original version.'
         );
       } finally {
-        setIsTranslating(false);
+        if (!stale) setIsTranslating(false);
       }
     };
 
     handleQuizTranslation();
+    return () => { stale = true; };
   }, [quizzes, language, topicId]);
   
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -240,7 +249,12 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
 
       try {
         // Fetch topic first to know the semester
-        const topicData = await dbService.getTopicDetail(topicId);
+        // Built-in lessons may be missing from the database or unreachable; the lesson page still shows them.
+        const topicData = await dbService.getTopicDetail(topicId).catch(err => {
+          const builtIn = ALL_39_TOPICS.find(t => t.id === topicId);
+          if (!builtIn) throw err;
+          return builtIn;
+        });
         if (!active) return;
         if (topicData) {
           setTopic(topicData);
@@ -458,10 +472,11 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   }
 
   const currentQuiz = quizzes[currentIndex];
+  const gradedCount = quizzes.filter(q => q.options?.length).length;
   const isOral = currentQuiz && (!currentQuiz.options || currentQuiz.options.length === 0);
 
   if (showResult) {
-    const percentage = Math.round((score / quizzes.length) * 100);
+    const percentage = Math.round((score / (gradedCount || 1)) * 100);
     return (
       <div className="max-w-2xl mx-auto px-4 py-20">
         <motion.div 
@@ -478,10 +493,10 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
           </h1>
           <Link className="inline-block mb-3 text-teal-800 font-bold" to="/student">Talaba kabineti →</Link>
           {saveFailed && <p role="alert">Natija saqlanmadi. Brauzer xotirasini tekshiring.</p>}
-          {quizzes.some(q => q.options && q.options.length > 0) ? (
+          {gradedCount > 0 ? (
             <>
               <p className="text-brand-muted mb-12 text-lg font-medium">
-                { { uz: `${quizzes.length} tadan ${score} ta to'g'ri javob berdingiz.`, ru: `Вы правильно ответили на ${score} из ${quizzes.length} вопросов.`, en: `You correctly answered ${score} out of ${quizzes.length} questions.` }[language] }
+                { { uz: `${gradedCount} tadan ${score} ta to'g'ri javob berdingiz.`, ru: `Вы правильно ответили на ${score} из ${gradedCount} вопросов.`, en: `You correctly answered ${score} out of ${gradedCount} questions.` }[language] }
               </p>
               <div className="relative inline-block mb-12">
                 <div className="text-8xl font-black text-brand-primary tabular-nums tracking-tighter">{percentage}%</div>
@@ -569,7 +584,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
       </div>
 
       {/* AI Translation Status Banner */}
-      {(translatedQuizzes.length > 0 || isTranslating) && (
+      {(translatedQuizzes.length > 0 || isTranslating || transError) && (
         <div className="mb-6 p-4 bg-brand-bg border border-brand-border rounded-[20px] flex items-center justify-between gap-3 text-xs animate-fadeIn">
           <div className="flex items-center gap-2">
             {isTranslating ? (
