@@ -32,6 +32,7 @@ import Footer from './components/Footer';
 import AnnouncementBar from './components/AnnouncementBar';
 import BiometricFaceGate from './components/BiometricFaceGate';
 import { readFaceIdSession, clearFaceIdSession } from './lib/faceIdSession';
+import { forgetActiveAiKey } from './lib/userAiKey';
 import ActivityTracker from './components/ActivityTracker';
 import DailyRevisionReminder from './components/DailyRevisionReminder';
 import PomodoroTimer from './components/PomodoroTimer';
@@ -156,6 +157,7 @@ export default function App() {
     }, 1200);
 
     let generation = 0;
+    let signedIn = false;
     sessionStorage.removeItem('virtualGuestUser');
     sessionStorage.removeItem('guestModeFullAccess');
     let unsubscribeUserDoc: (() => void) | null = null;
@@ -163,6 +165,8 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       const epoch = ++generation;
       const current = () => epoch === generation && auth.currentUser?.uid === firebaseUser?.uid;
+      if (signedIn && !firebaseUser) forgetActiveAiKey();
+      signedIn = !!firebaseUser;
       setUser(null);
       // Clean up any existing Firestore listener
       if (unsubscribeUserDoc) {

@@ -1,6 +1,6 @@
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from './firebase';
-import { sanitizeGeminiKey, isValidGeminiKeyShape } from './aiKeyFormat';
+import { sanitizeGeminiKey, localAiKey } from './aiKeyFormat';
 
 // Foydalanuvchining shaxsiy AI kaliti: users/{uid}/private/aiSettings (faqat egasi o'qiy oladi)
 const keyRef = (uid: string) => doc(db, 'users', uid, 'private', 'aiSettings');
@@ -17,7 +17,7 @@ export async function getUserAiKey(uid?: string | null): Promise<string | null> 
   // 1. LocalStorage fast check
   let localKey: string | null = null;
   try {
-    localKey = localStorage.getItem(`bsmi_ai_key_${uid}`) || localStorage.getItem('bsmi_ai_key_active');
+    localKey = localAiKey(uid, localStorage);
   } catch {}
 
   // 2. Remote Firestore sync
@@ -39,9 +39,8 @@ export async function getUserAiKey(uid?: string | null): Promise<string | null> 
   }
 
   if (localKey) {
-    const clean = sanitizeGeminiKey(localKey);
-    cached = { uid, key: clean };
-    return clean;
+    cached = { uid, key: localKey };
+    return localKey;
   }
 
   cached = { uid, key: null };
@@ -112,19 +111,20 @@ export async function getIdTokenOrNull(): Promise<string | null> {
 
 export function getActiveAiKeySync(): string | null {
   try {
-    const val = localStorage.getItem('bsmi_ai_key_active');
-    return val ? sanitizeGeminiKey(val) : null;
+    return localAiKey(null, localStorage);
   } catch {
     return null;
   }
 }
 
 export async function getActiveUserAiKey(uid?: string | null): Promise<string | null> {
-  if (uid) {
-    try {
-      const k = await getUserAiKey(uid);
-      if (k) return k;
-    } catch {}
-  }
-  return getActiveAiKeySync();
+  return getUserAiKey(uid);
+}
+
+/** On sign-out: the next person on this browser must not spend the previous account's key. */
+export function forgetActiveAiKey(): void {
+  cached = null;
+  try {
+    localStorage.removeItem('bsmi_ai_key_active');
+  } catch {}
 }
