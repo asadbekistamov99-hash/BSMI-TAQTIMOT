@@ -187,7 +187,7 @@ export const PresentationViewer: React.FC<PresentationViewerProps> = ({
           // If direct fetch fails (e.g. CORS or network error on external link), try server proxy
           if (fileUrl.startsWith('http://') || fileUrl.startsWith('https://')) {
             try {
-              response = await fetch(`/api/proxy-resource?url=${encodeURIComponent(fileUrl)}`);
+              response = await fetch(`/api/proxy?url=${encodeURIComponent(fileUrl)}`);
               if (!response.ok) {
                 throw new Error(`Faylni yuklab bo'lmadi (${response.status})`);
               }
