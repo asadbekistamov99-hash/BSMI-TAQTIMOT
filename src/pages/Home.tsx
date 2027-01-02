@@ -17,7 +17,8 @@ import {
   Trophy,
   FileText,
   Layers,
-  Box
+  Box,
+  Stethoscope
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dbService } from '../lib/dbService';
@@ -345,6 +346,14 @@ export default function Home({ isAdmin: isAdminProp, user }: { isAdmin?: boolean
               title={settings.homeFeatAtlasTitle || t('home.feat_atlas')}
               description={settings.homeFeatAtlasDesc || t('home.feat_atlas_desc')}
             />
+            <Link to="/cases" className="md:col-span-2 lg:col-span-4 group flex flex-col sm:flex-row sm:items-center gap-6 p-8 bg-white rounded-3xl border border-slate-200 hover:border-brand-accent hover:shadow-lg transition-all">
+              <span className="self-start sm:self-center p-5 bg-brand-bg rounded-2xl"><Stethoscope className="w-10 h-10 text-brand-accent" /></span>
+              <span className="flex-1">
+                <span className="block text-xl font-bold text-brand-primary mb-2 uppercase tracking-tight">{language === 'ru' ? 'Клинические задачи' : language === 'en' ? 'Clinical practice' : 'Klinik mashq'}</span>
+                <span className="block text-slate-600 leading-relaxed">{language === 'ru' ? 'Учебные случаи: найдите поражённую структуру и объясните симптомы.' : language === 'en' ? 'Teaching cases: find the affected structure and explain the symptoms.' : 'O‘quv vaziyatlari: shikastlangan tuzilmani toping va belgilarni tushuntiring.'}</span>
+              </span>
+              <ChevronRight className="w-6 h-6 text-brand-accent shrink-0 self-end sm:self-center transition-transform group-hover:translate-x-1" />
+            </Link>
           </div>
         </div>
       </section>
