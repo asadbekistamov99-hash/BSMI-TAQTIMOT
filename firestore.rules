@@ -130,10 +130,44 @@ service cloud.firestore {
 
     match /academic_groups/{groupId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      // Joining and leaving touch only the member list and its totals.
-      allow update: if isSignedIn() && (isAdmin() || resource.data.createdBy == request.auth.uid ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'totalScore', 'membersCount']));
+      function validMember(m) {
+        return m.userId == request.auth.uid && m.score is number && m.score >= 0;
+      }
+      function onlyMembership() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'totalScore', 'membersCount'])
+          && request.resource.data.members is list
+          && request.resource.data.membersCount == request.resource.data.members.size();
+      }
+      // A student may append only their own entry; every existing entry stays as it was.
+      function joins() {
+        let before = resource.data.get('members', []);
+        let after = request.resource.data.members;
+        return onlyMembership() && after.size() == before.size() + 1
+          && after.removeAll(before).size() == 1
+          && after == before.concat(after.removeAll(before))
+          && validMember(after[before.size()])
+          && after[before.size()].role == 'member'
+          && request.resource.data.totalScore == resource.data.get('totalScore', 0) + after[before.size()].score;
+      }
+      // A student may remove only their own entry.
+      function leaves() {
+        let before = resource.data.get('members', []);
+        let after = request.resource.data.members;
+        let removed = before.removeAll(after);
+        let total = resource.data.get('totalScore', 0) - removed[0].get('score', 0);
+        return onlyMembership() && after.size() == before.size() - 1
+          && removed.size() == 1 && removed[0].userId == request.auth.uid
+          && (request.resource.data.totalScore == total || (total < 0 && request.resource.data.totalScore == 0));
+      }
+      allow create: if isSignedIn() && (isAdmin() || (
+        request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.members is list && request.resource.data.members.size() == 1
+        && validMember(request.resource.data.members[0])
+        && request.resource.data.totalScore == request.resource.data.members[0].score
+        && request.resource.data.membersCount == 1));
+      allow update: if isSignedIn() && (isAdmin() || joins() || leaves() ||
+        (resource.data.createdBy == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupName', 'faculty', 'description', 'groupCode'])));
       allow delete: if isAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
     }
 
