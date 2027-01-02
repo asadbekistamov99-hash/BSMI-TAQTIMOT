@@ -180,7 +180,7 @@ export async function createServerApp() {
       
       const providers=['modelviewer.dev','appwrite.io','supabase.co','googleapis.com',
         'firebasestorage.app','githubusercontent.com','bsmianatomy.uz','github.com',
-        'dropbox.com','dropboxusercontent.com','mediafire.com','drive.google.com','docs.google.com'];
+        'dropbox.com','dropboxusercontent.com','mediafire.com','drive.google.com','docs.google.com','drive.usercontent.google.com'];
       return parsed.protocol==='https:' && !parsed.port && !parsed.username && !parsed.password &&
         providers.some(domain=>host===domain || host.endsWith('.'+domain));
     } catch (e) {
@@ -193,6 +193,8 @@ export async function createServerApp() {
   // Public AI calls spend the server's Gemini quota. The limit is generous because a whole
   // classroom can share one IP; cached translations and personal keys are not counted.
   const allowServerAi = perClientLimit(40);
+  const allowProxy = perClientLimit(120);
+  const allowKeyCheck = perClientLimit(30);
   const tooManyAiCalls = 'So‘rovlar ko‘paydi. Bir daqiqadan keyin qayta urining.';
 
   // API Routes
@@ -200,8 +202,20 @@ export async function createServerApp() {
     const url = req.query.url as string;
     if (typeof url!=='string'||!url) return res.status(400).json({error:'Fayl manzilini kiriting.'});
     if (!isUrlAllowed(url)) return res.status(403).json({error:'Fayl manbasiga ruxsat yo‘q.'});
+    if (!allowProxy(req)) return res.status(429).json({error:tooManyAiCalls});
     try {
-      const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(45000)});
+      // GitHub, Drive and Dropbox links redirect to a file host. Check every hop against the allowlist.
+      const signal=AbortSignal.timeout(45000);
+      let target=url;
+      let response=await fetch(target,{redirect:'manual',signal});
+      for (let hop=0; [301,302,303,307,308].includes(response.status); hop++) {
+        await response.body?.cancel();
+        const location=response.headers.get('location');
+        if (!location || hop>=5) return res.status(502).json({error:'So‘ralgan fayl olinmadi.'});
+        target=new URL(location,target).href;
+        if (!isUrlAllowed(target)) return res.status(403).json({error:'Fayl manbasiga ruxsat yo‘q.'});
+        response=await fetch(target,{redirect:'manual',signal});
+      }
       if (!response.ok || !response.body) {
         await response.body?.cancel();
         return res.status(response.status===404?404:502).json({error:'So‘ralgan fayl olinmadi.'});
@@ -1271,6 +1285,7 @@ ${inputJSON}`;
     if (!isValidGeminiKeyShape(key)) {
       return res.status(400).json({ ok: false, error: "Kalit noto'g'ri formatda. Google AI Studio kalitini to'liq nusxalab kiriting (AIza... yoki AQ...)." });
     }
+    if (!allowKeyCheck(req)) return res.status(429).json({ ok: false, error: tooManyAiCalls });
 
     // Bir nechta zamonaviy modellarni sinaymiz:
     const checkModels = ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];

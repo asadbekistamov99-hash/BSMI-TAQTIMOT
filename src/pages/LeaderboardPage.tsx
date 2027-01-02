@@ -9,8 +9,7 @@ import {
   HelpCircle, Zap, RefreshCw, Layers, Presentation
 } from 'lucide-react';
 import { 
-  collection, doc, getDocs, getDoc, setDoc, updateDoc, 
-  query, orderBy, limit, serverTimestamp, arrayUnion, arrayRemove 
+  collection, doc, getDocs, setDoc, runTransaction, serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import SEO from '../components/SEO';
@@ -427,10 +426,16 @@ export default function LeaderboardPage({ user }: { user?: any }) {
       // 1. Try to update Firestore
       try {
         const groupRef = doc(db, 'academic_groups', groupToJoin.id);
-        await updateDoc(groupRef, {
-          members: arrayUnion(newMember),
-          totalScore: updatedTotalScore,
-          membersCount: updatedCount
+        await runTransaction(db, async tx => {
+          const stored = (await tx.get(groupRef)).data();
+          if (!stored) throw new Error('Guruh topilmadi');
+          const members: GroupMember[] = stored.members || [];
+          if (members.some(m => m.userId === currentUserId)) return;
+          tx.update(groupRef, {
+            members: [...members, newMember],
+            totalScore: (stored.totalScore || 0) + newMember.score,
+            membersCount: members.length + 1
+          });
         });
       } catch (fireErr) {
         console.warn("Firestore update error, updating local store:", fireErr);
@@ -477,15 +482,19 @@ export default function LeaderboardPage({ user }: { user?: any }) {
 
       // 1. Remove from Firestore
       try {
-        const memberToRemove = userGroup.members?.find(m => m.userId === currentUserId);
-        if (memberToRemove) {
-          const groupRef = doc(db, 'academic_groups', userGroup.id);
-          await updateDoc(groupRef, {
-            members: arrayRemove(memberToRemove),
-            totalScore: Math.max((userGroup.totalScore || 0) - (memberToRemove.score || 0), 0),
-            membersCount: Math.max((userGroup.membersCount || 1) - 1, 0)
+        // The score shown on the page can be newer than the stored one, so match by user id.
+        const groupRef = doc(db, 'academic_groups', userGroup.id);
+        await runTransaction(db, async tx => {
+          const stored = (await tx.get(groupRef)).data();
+          const members: GroupMember[] = stored?.members || [];
+          const index = members.findIndex(m => m.userId === currentUserId);
+          if (!stored || index < 0) return;
+          tx.update(groupRef, {
+            members: members.filter((_, i) => i !== index),
+            totalScore: Math.max((stored.totalScore || 0) - (members[index].score || 0), 0),
+            membersCount: members.length - 1
           });
-        }
+        });
       } catch (fireErr) {
         console.warn("Firestore remove member error:", fireErr);
       }

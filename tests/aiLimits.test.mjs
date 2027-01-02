@@ -82,3 +82,45 @@ test('chat rejects malformed input and trims long history', async t => {
   assert.equal(contents.at(-2).parts[0].text,'m100');
   assert.equal(contents.at(-1).parts[0].text,'savol');
 });
+
+test('file proxy follows redirects only to allowed hosts and is rate limited', async t => {
+  const realFetch = globalThis.fetch;
+  const hops = {
+    'https://github.com/a/b/raw/main/m.glb': 'https://raw.githubusercontent.com/a/b/main/m.glb',
+    'https://github.com/evil': 'https://example.invalid/secret',
+    'https://github.com/internal': 'http://127.0.0.1:1/secret',
+    'https://github.com/loop': '/loop'
+  };
+  const fetched = [];
+  const {createServerApp} = await import('../server.ts');
+  const server = (await createServerApp()).listen(0,'127.0.0.1');
+  t.after(() => server.close());
+  await once(server,'listening');
+  const base = 'http://127.0.0.1:'+server.address().port;
+  t.mock.method(globalThis,'fetch',async (url,init) => {
+    if (String(url).startsWith(base)) return realFetch(url,init);
+    fetched.push(String(url));
+    assert.equal(init.redirect,'manual');
+    return hops[url] ? new Response(null,{status:302,headers:{location:hops[url]}})
+      : new Response('model',{headers:{'content-type':'model/gltf-binary'}});
+  });
+  const get = (url,ip='203.0.113.9') => fetch(base+'/api/proxy?url='+encodeURIComponent(url),{headers:{'x-forwarded-for':ip}});
+  const ok = await get('https://github.com/a/b/raw/main/m.glb');
+  assert.equal(ok.status,200);
+  assert.equal(await ok.text(),'model');
+  assert.equal((await get('https://github.com/evil')).status,403);
+  assert.equal((await get('https://github.com/internal')).status,403);
+  assert.ok(!fetched.some(u => /example\.invalid|127\.0\.0\.1/.test(u)),'blocked hosts are never requested');
+  assert.equal((await get('https://github.com/loop')).status,502);
+  for (let i=4;i<120;i++) await (await get('https://github.com/file','203.0.113.9')).text();
+  assert.equal((await get('https://github.com/file')).status,429);
+  assert.equal((await get('https://github.com/file','203.0.113.10')).status,200);
+});
+
+test('key checks are rate limited', async t => {
+  const {post} = await start(t, () => 'OK');
+  const key = 'AIza'+'x'.repeat(35);
+  const ip = {'x-forwarded-for':'203.0.113.20'};
+  for (let i=0;i<30;i++) assert.equal((await post('ai-key/check',{key},ip)).status,200);
+  assert.equal((await post('ai-key/check',{key},ip)).status,429);
+});

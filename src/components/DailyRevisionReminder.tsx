@@ -26,7 +26,6 @@ export default function DailyRevisionReminder({ user }: DailyRevisionReminderPro
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default'
   );
   const [targetPage, setTargetPage] = useState<{ path: string; title: string; updatedAt?: string } | null>(null);
-  const [history, setHistory] = useState<any[]>([]);
   const { language } = useLanguage();
   const navigate = useNavigate();
   const {pathname}=useLocation();
@@ -39,28 +38,15 @@ export default function DailyRevisionReminder({ user }: DailyRevisionReminderPro
     const dismissKey = `daily_revision_dismissed_${user?.uid || 'guest'}_${todayStr}`;
     const isDismissed = localStorage.getItem(dismissKey) === 'true';
 
-    // Retrieve last viewed page & history
     try {
-      const storageKey = user?.uid ? `last_viewed_${user.uid}` : 'last_viewed_guest';
       const historyKey = user?.uid ? `recent_topics_history_${user.uid}` : 'recent_topics_history_guest';
-      
-      const lastSaved = localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey);
-      const savedHistory = localStorage.getItem(historyKey);
+      const savedHistory = JSON.parse(localStorage.getItem(historyKey) || '[]');
 
-      if (savedHistory) {
-        setHistory(JSON.parse(savedHistory));
-      }
-
-      let parsed = lastSaved ? JSON.parse(lastSaved) : null;
-
-      // Fallback if lastSaved is home '/'
-      if (!parsed || parsed.path === '/') {
-        parsed = {
-          path: '/semester/1',
-          title: language === 'uz' ? '1-Semestr: Tayanch-harakat tizimi' : '1-Semester: Locomotor System',
-          updatedAt: new Date().toISOString()
-        };
-      }
+      // Remind only about an earlier lesson, never the page that is open now.
+      const parsed = Array.isArray(savedHistory)
+        ? savedHistory.find((item: any) => item?.path && item.path.split('?')[0] !== pathname)
+        : null;
+      if (!parsed) return;
 
       setTargetPage(parsed);
 
@@ -142,7 +128,7 @@ export default function DailyRevisionReminder({ user }: DailyRevisionReminderPro
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 40, scale: 0.95 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}
-        className="fixed bottom-5 right-5 z-50 w-full max-w-sm font-sans"
+        className="fixed bottom-5 inset-x-4 sm:right-5 ml-auto z-50 max-w-sm font-sans"
       >
         <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-indigo-500/40 p-5 shadow-2xl shadow-indigo-950/50 text-white backdrop-blur-xl">
           {/* Ambient Glows */}
