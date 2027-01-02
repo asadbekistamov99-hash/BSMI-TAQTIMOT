@@ -11,6 +11,32 @@ service cloud.firestore {
         (request.auth.token.email_verified == true && request.auth.token.email.lower() == "asadbekistamov99@gmail.com"));
     }
 
+    // Same rules as src/lib/entitlements.ts: blocked or expired access is closed, a missing expiry is a legacy purchase.
+    function activeExpiry(expiry) {
+      return expiry == null
+        || (expiry is timestamp && expiry > request.time)
+        || (expiry is string && expiry.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*Z$')
+          && timestamp.date(int(expiry[0:4]), int(expiry[5:7]), int(expiry[8:10])) + duration.value(1, 'd') > request.time);
+    }
+    function approvedPayment(semester) {
+      return get(/databases/$(database)/documents/payments/$(request.auth.uid + '_' + string(semester))).data.status in ['approved', 'completed'];
+    }
+    // semester is a number: 1, 2 or 3.
+    function hasSemester(semester) {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && profile.get('isBlocked', false) != true
+        && activeExpiry(profile.get('expiryDate', null))
+        && (profile.get('purchasedSemesters', null) is list
+          ? profile.purchasedSemesters.hasAny([semester, string(semester)])
+          : approvedPayment(semester));
+    }
+    function topicSemester(topicId) {
+      return topicId.matches('^sem_[123]_top_[0-9]+$')
+        ? int(topicId.split('_')[1])
+        : get(/databases/$(database)/documents/topics/$(topicId)).data.semester;
+    }
+
     // Default deny
     match /{document=**} {
       allow read, write: if false;
@@ -23,13 +49,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Theory, slides and videos of a lesson. Visitors see titles from src/data/topicOutlines.ts.
     match /topics/{topicId} {
-      allow read: if true;
+      allow read: if isSignedIn() && (isAdmin() || hasSemester(resource.data.semester));
       allow write: if isAdmin();
     }
     
     match /quizzes/{quizId} {
-      allow read: if true;
+      allow read: if isSignedIn() && (isAdmin() || hasSemester(topicSemester(resource.data.topicId)));
       allow write: if isAdmin();
     }
     
@@ -255,7 +282,9 @@ service cloud.firestore {
     }
 
     match /midterms/{midtermId} {
-      allow read: if true;
+      allow get: if isSignedIn() && (isAdmin() ||
+        (midtermId.matches('^midterm_[123]$') && hasSemester(int(midtermId.split('_')[1]))));
+      allow list: if isAdmin();
       allow write: if isAdmin();
     }
 

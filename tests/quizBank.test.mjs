@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {getCuratedQuizzesForTopic as get, ALL_CURATED_QUIZZES} from '../src/data/topicQuizzesData.ts';
+import {getCuratedQuizzesForTopic as get, ALL_CURATED_QUIZZES} from '../server/content/topicQuizzesData.ts';
 
 test('unknown lessons stay empty instead of borrowing another exam', () => {
   for (const semester of [1,2,3]) {

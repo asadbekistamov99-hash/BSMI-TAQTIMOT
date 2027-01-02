@@ -19,6 +19,7 @@ import {
   limit 
 } from 'firebase/firestore';
 import { deduplicateAndMergeTopics } from './topicDeduplication';
+import { outlinesFor } from '../data/topicOutlines';
 
 export let supabaseFallbackActive = false;
 
@@ -376,19 +377,21 @@ export const dbService = {
     // first so literature, presentations, videos and deletions are visible
     // on the public panel immediately instead of being masked by stale
     // Appwrite/Supabase copies.
-    try {
-      const firestoreQuery = semesterId
-        ? query(collection(db, 'topics'), where('semester', '==', semesterId))
-        : query(collection(db, 'topics'), orderBy('order', 'asc'));
-      const firestoreSnapshot = await getDocs(firestoreQuery);
-      if (firestoreSnapshot.docs.length > 0) {
-        rawTopics = firestoreSnapshot.docs.map(topicDoc => ({ id: topicDoc.id, ...topicDoc.data() }));
+    // Rules allow only the semesters a student has paid for, so ask for each one separately.
+    const wanted = semesterId ? [semesterId] : [1, 2, 3];
+    const results = await Promise.allSettled(wanted.map(n =>
+      getDocs(query(collection(db, 'topics'), where('semester', '==', n)))));
+    // A refusal is an answer: do not look for the locked lessons in an older copy.
+    const refused = results.some(r => r.status === 'rejected' && r.reason?.code === 'permission-denied');
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        rawTopics.push(...result.value.docs.map(topicDoc => ({ id: topicDoc.id, ...topicDoc.data() })));
+      } else if (result.reason?.code !== 'permission-denied') {
+        console.warn("Firestore getTopics failed, trying configured fallback:", result.reason);
       }
-    } catch (err) {
-      console.warn("Firestore getTopics failed, trying configured fallback:", err);
     }
 
-    if (rawTopics.length === 0 && isAppwriteEnabled() && appwriteDb) {
+    if (!refused && rawTopics.length === 0 && isAppwriteEnabled() && appwriteDb) {
       try {
         const queries = [Query.orderAsc('order'), Query.limit(100)];
         if (semesterId) {
@@ -406,42 +409,23 @@ export const dbService = {
       }
     }
 
-    if (rawTopics.length === 0) {
-      if (isSupabaseEnabled() && supabase) {
-        try {
-          let queryBuilder = supabase.from('topics').select('*');
-          if (semesterId) {
-            queryBuilder = queryBuilder.eq('semester', semesterId);
-          }
-          const { data, error } = await queryBuilder.order('order', { ascending: true });
-          if (error) throw error;
-          
-          if (!data || data.length === 0) {
-            supabaseFallbackActive = true;
-            const q = semesterId 
-              ? query(collection(db, 'topics'), where('semester', '==', semesterId))
-              : query(collection(db, 'topics'), orderBy('order', 'asc'));
-            const snapshot = await getDocs(q);
-            rawTopics = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          } else {
-            rawTopics = (data || []).map(mapTopic);
-          }
-        } catch (err) {
-          console.warn("Supabase getTopics failed, fallback to Firebase:", err);
-          supabaseFallbackActive = true;
-          const q = semesterId 
-            ? query(collection(db, 'topics'), where('semester', '==', semesterId))
-            : query(collection(db, 'topics'), orderBy('order', 'asc'));
-          const snapshot = await getDocs(q);
-          rawTopics = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (!refused && rawTopics.length === 0 && isSupabaseEnabled() && supabase) {
+      try {
+        let queryBuilder = supabase.from('topics').select('*');
+        if (semesterId) {
+          queryBuilder = queryBuilder.eq('semester', semesterId);
         }
-      } else {
-        const q = semesterId 
-          ? query(collection(db, 'topics'), where('semester', '==', semesterId))
-          : query(collection(db, 'topics'), orderBy('order', 'asc'));
-        const snapshot = await getDocs(q);
-        rawTopics = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const { data, error } = await queryBuilder.order('order', { ascending: true });
+        if (error) throw error;
+        rawTopics = (data || []).map(mapTopic);
+      } catch (err) {
+        console.warn("Supabase getTopics failed:", err);
       }
+    }
+
+    // Locked or empty semesters still show the public lesson list (titles only).
+    for (const n of wanted) {
+      if (!rawTopics.some(t => Number(t.semester) === n)) rawTopics.push(...outlinesFor(n));
     }
 
     // Filter valid topics

@@ -10,7 +10,7 @@ import {
   getGlossaryTermsByTopic,
   TOPIC_GLOSSARY_METADATA 
 } from '../data/topicGlossaryData';
-import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
+import { outlinesFor } from '../data/topicOutlines';
 
 interface TopicGlossaryViewerProps {
   topicTitle: string;
@@ -191,8 +191,8 @@ export default function TopicGlossaryViewer({
       }
 
       // Check Semester 3 detailed topics
-      if (sem === 3 && ord <= SEMESTER_3_DETAILED_TOPICS.length) {
-        const s3Topic = SEMESTER_3_DETAILED_TOPICS[ord - 1];
+      if (sem === 3) {
+        const s3Topic = outlinesFor(3).find(t => t.order === ord);
         if (s3Topic?.latinTerms) {
           s3Topic.latinTerms.forEach((rawStr, idx) => {
             const match = rawStr.match(/^(.+?)\s*\((.+?)\)$/);

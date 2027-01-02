@@ -1,4 +1,4 @@
-import { CuratedTopicQuiz } from './topicQuizzesData';
+import { CuratedTopicQuiz } from './topicQuizzesData.js';
 
 export const SEMESTER_2_QUIZZES: CuratedTopicQuiz[] = [
   // ==========================================

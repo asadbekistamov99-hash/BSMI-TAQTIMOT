@@ -7,9 +7,7 @@ import { db } from '../lib/firebase';
 import { Topic, MidtermFile, Semester as SemesterType } from '../types';
 import { dbService, isSupabaseEnabled } from '../lib/dbService';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
-import { SEMESTER_1_DETAILED_TOPICS } from '../data/semester1TopicsData';
-import { SEMESTER_2_DETAILED_TOPICS } from '../data/semester2TopicsData';
-import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
+import { outlinesFor } from '../data/topicOutlines';
 import { ANATOMY_MODELS, SEED_MODELS, type AnatomyModel } from '../data/anatomyModels';
 import TopicModelViewerModal from '../components/TopicModelViewerModal';
 import { ChevronRight, PlayCircle, FileText, CheckCircle2, Lock, Sparkles, Clock, Award, Download, X, Loader2, CreditCard, ShieldCheck, AlertCircle, Box } from 'lucide-react';
@@ -45,12 +43,6 @@ const DEFAULT_SEMESTER_INFO: Record<number, SemesterType> = {
   }
 };
 
-const getFallbackTopics = (sem: number): Topic[] => {
-  if (sem === 1) return SEMESTER_1_DETAILED_TOPICS;
-  if (sem === 2) return SEMESTER_2_DETAILED_TOPICS;
-  if (sem === 3) return SEMESTER_3_DETAILED_TOPICS;
-  return [];
-};
 
 // Cross-navigation memory cache to eliminate lag and loading flickers
 // Ma'lumot manbasi javob bermasa, sahifa zaxira ma'lumot bilan tez ochiladi.
@@ -207,7 +199,7 @@ export default function Semester({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   // Synchronous state initialization from memory cache or rich fallback:
   // Guarantees zero lag and NEVER renders stale content from another semester!
   const initialCache = semesterMemoryCache.get(semesterId);
-  const [topics, setTopics] = useState<Topic[]>(() => initialCache?.topics || getFallbackTopics(semesterId));
+  const [topics, setTopics] = useState<Topic[]>(() => initialCache?.topics || outlinesFor(semesterId));
   const [semesterInfo, setSemesterInfo] = useState<SemesterType | null>(() => initialCache?.semesterInfo || DEFAULT_SEMESTER_INFO[semesterId] || null);
   const [midtermFile, setMidtermFile] = useState<MidtermFile | null>(() => initialCache?.midtermFile || null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -222,7 +214,7 @@ export default function Semester({ isAdmin: isAdminProp, user }: { isAdmin?: boo
 
     // Instantly reset views to the active semesterId
     const cached = semesterMemoryCache.get(semesterId);
-    const initialTopics = cached?.topics || getFallbackTopics(semesterId);
+    const initialTopics = cached?.topics || outlinesFor(semesterId);
     const initialInfo = cached?.semesterInfo || DEFAULT_SEMESTER_INFO[semesterId] || null;
 
     setTopics(initialTopics);
@@ -290,25 +282,8 @@ export default function Semester({ isAdmin: isAdminProp, user }: { isAdmin?: boo
         try {
           const realTopics = await withTimeout(dbService.getTopics(semesterId));
           if (!isCurrent) return null;
-          const detailedList = getFallbackTopics(semesterId);
-          if (realTopics && realTopics.length > 0) {
-            const enriched = realTopics.map(t => {
-              const match = detailedList.find(d => d.order === t.order);
-              if (match && (!t.theory?.uz || t.theory.uz.length < 150)) {
-                return {
-                  ...t,
-                  theory: match.theory,
-                  title: t.title?.uz ? t.title : match.title
-                };
-              }
-              return t;
-            });
-            setTopics(enriched);
-            return enriched;
-          } else {
-            setTopics(detailedList);
-            return detailedList;
-          }
+          setTopics(realTopics);
+          return realTopics;
         } catch (err) {
           console.warn("Topics sync warning:", err);
           return null;
@@ -479,7 +454,7 @@ export default function Semester({ isAdmin: isAdminProp, user }: { isAdmin?: boo
             animate={{ opacity: 1, scale: 1 }}
             className="mb-4"
           >
-            {midtermFile ? (
+            {midtermFile && isUnlocked ? (
               <MidtermDownloader 
                 fileUrl={midtermFile.fileUrl} 
                 fileName={midtermFile.fileName || "midterm_file"} 

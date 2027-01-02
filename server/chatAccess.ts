@@ -4,13 +4,27 @@ import config from '../firebase-applet-config.json';
 import { verifyFirebaseIdentity } from './adminAuth.js';
 import { semesters } from '../src/lib/entitlements.js';
 
-async function loadProfile(token: string) {
-  const {sub} = await verifyFirebaseIdentity(token);
-  const base = 'https://firestore.googleapis.com/v1/projects/' + config.projectId +
-    '/databases/' + config.firestoreDatabaseId + '/documents/users/';
-  const response = await fetch(base + encodeURIComponent(sub!), {
+// Reads with the student's own token, so Firestore rules still apply.
+function readDocument(token: string, path: string) {
+  return fetch('https://firestore.googleapis.com/v1/projects/' + config.projectId +
+    '/databases/' + config.firestoreDatabaseId + '/documents/' + path, {
     headers:{ Authorization:'Bearer '+token }, signal:AbortSignal.timeout(5000), redirect:'error'
   });
+}
+
+/** Legacy accounts may have an approved payment but no purchasedSemesters list. */
+export async function hasApprovedPayment(token: string, uid: string, semester: number) {
+  const response = await readDocument(token, 'payments/' + encodeURIComponent(uid + '_' + semester));
+  // Firestore rules answer 403 for a payment that does not exist.
+  if (response.status === 403 || response.status === 404) return false;
+  if (!response.ok) throw new Error('Payment unavailable');
+  const {fields} = await response.json();
+  return ['approved','completed'].includes(fields?.status?.stringValue);
+}
+
+export async function loadProfile(token: string) {
+  const {sub} = await verifyFirebaseIdentity(token);
+  const response = await readDocument(token, 'users/' + encodeURIComponent(sub!));
   if (!response.ok) throw new Error('Profile unavailable');
   const {fields} = await response.json();
   const purchasedSemesters = fields.purchasedSemesters?.arrayValue?.values?.map(

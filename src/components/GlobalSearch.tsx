@@ -23,13 +23,16 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { dbService } from '../lib/dbService';
+import { loadSemesterQuizzes } from '../lib/paidContent';
+import { semesters } from '../lib/entitlements';
 import { ANATOMY_MODELS, AnatomyModel } from '../data/anatomyModels';
-import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS } from '../constants';
 
 // Module-level caches to keep search instant and protect Firestore quotas
 let cachedTopics: any[] | null = null;
 let cachedLatinTerms: any[] | null = null;
 let cachedQuizzes: any[] | null = null;
+// Lessons and questions depend on the subscription, so they are cached per student and access.
+let cachedFor = '';
 
 export interface CommandItem {
   id: string;
@@ -44,7 +47,9 @@ export interface CommandItem {
   tags?: string[];
 }
 
-export default function GlobalSearch() {
+export default function GlobalSearch({ user, isAdmin }: { user?: any; isAdmin?: boolean }) {
+  const access = isAdmin ? [1, 2, 3] : semesters(user).filter(n => n <= 3);
+  const accessKey = (user?.uid || '') + ':' + access.join();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'topics' | 'models' | 'latin' | 'quizzes' | 'pages'>('all');
@@ -138,6 +143,10 @@ export default function GlobalSearch() {
   }, [isOpen]);
 
   const loadSearchData = async () => {
+    if (cachedFor !== accessKey) {
+      cachedTopics = cachedQuizzes = null;
+      cachedFor = accessKey;
+    }
     if (cachedTopics && cachedLatinTerms && cachedQuizzes) {
       setTopics(cachedTopics);
       setLatinTerms(cachedLatinTerms);
@@ -150,35 +159,17 @@ export default function GlobalSearch() {
       const [allTopics, allTerms, allQuizzes] = await Promise.all([
         cachedTopics ? Promise.resolve(cachedTopics) : dbService.getTopics(),
         cachedLatinTerms ? Promise.resolve(cachedLatinTerms) : dbService.getLatinTerms(),
-        cachedQuizzes ? Promise.resolve(cachedQuizzes) : dbService.getQuizzes()
+        cachedQuizzes ? Promise.resolve(cachedQuizzes) : Promise.all(access.map(n =>
+          loadSemesterQuizzes(n).then(rows => rows.flatMap(row => row.quizzes)).catch(() => [])
+        )).then(rows => rows.flat())
       ]);
 
-      // If db topics are empty or incomplete, complement with built-in topics
-      let blendedTopics = [...(allTopics || [])];
-      if (blendedTopics.length === 0) {
-        SEMESTER_1_TOPICS.forEach((t, i) => {
-          blendedTopics.push({
-            id: `sem1-default-${i}`,
-            semester: 1,
-            title: { uz: t, ru: t, en: t },
-            theory: { uz: `${t} - 1-Semestr anatomiya ma’ruzasi`, ru: t, en: t }
-          });
-        });
-        SEMESTER_2_TOPICS.forEach((t, i) => {
-          blendedTopics.push({
-            id: `sem2-default-${i}`,
-            semester: 2,
-            title: { uz: t, ru: t, en: t },
-            theory: { uz: `${t} - 2-Semestr anatomiya ma’ruzasi`, ru: t, en: t }
-          });
-        });
-      }
-
-      cachedTopics = blendedTopics;
+      if (cachedFor !== accessKey) return;
+      cachedTopics = allTopics;
       cachedLatinTerms = allTerms;
       cachedQuizzes = allQuizzes;
 
-      setTopics(blendedTopics);
+      setTopics(allTopics);
       setLatinTerms(allTerms);
       setQuizzes(allQuizzes);
     } catch (err) {

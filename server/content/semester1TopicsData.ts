@@ -1,6 +1,6 @@
-import { Topic } from '../types';
-import { SEMESTER_1_GLOSSARY_TERMS } from './semester1GlossaryTerms';
-import { enrichTopics } from './enrichTopics';
+import { Topic } from '../../src/types.js';
+import { SEMESTER_1_GLOSSARY_TERMS } from '../../src/data/semester1GlossaryTerms.js';
+import { enrichTopics } from './enrichTopics.js';
 
 export const SEMESTER_1_DETAILED_TOPICS: Topic[] = enrichTopics([
   // 1-mavzu

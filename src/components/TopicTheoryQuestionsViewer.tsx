@@ -19,7 +19,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { TheoryQuestion } from '../data/topicTheoryQuestionsData';
+import type { TheoryQuestion } from '../data/controlQuestions';
 import { useLanguage } from '../hooks/useLanguage';
 import { Topic } from '../types';
 

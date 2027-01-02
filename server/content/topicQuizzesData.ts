@@ -1,8 +1,8 @@
-import { Quiz } from '../types';
-import { SEMESTER_1_QUIZZES } from './quizDataSemester1';
-import { SEMESTER_2_QUIZZES } from './quizDataSemester2';
-import { SEMESTER_3_QUIZZES } from './quizDataSemester3';
-import { TRIGEMINAL_PDF_QUIZ } from './trigeminalNervePdfContent';
+import { Quiz } from '../../src/types.js';
+import { SEMESTER_1_QUIZZES } from './quizDataSemester1.js';
+import { SEMESTER_2_QUIZZES } from './quizDataSemester2.js';
+import { SEMESTER_3_QUIZZES } from './quizDataSemester3.js';
+import { TRIGEMINAL_PDF_QUIZ } from './trigeminalNervePdfContent.js';
 
 export interface CuratedTopicQuiz {
   topicOrder: number; // 1 to 26, or 101 to 113

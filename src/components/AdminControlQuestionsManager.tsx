@@ -21,10 +21,11 @@ import {
 } from 'lucide-react';
 import { ALL_39_TOPICS, CurriculumTopic } from '../data/allSemesterTopics';
 import { 
-  TheoryQuestion, 
+  type TheoryQuestion, 
   getTheoryQuestionsForTopic, 
   generate30ControlQuestionsForTopic 
-} from '../data/topicTheoryQuestionsData';
+} from '../data/controlQuestions';
+import { loadLesson } from '../lib/paidContent';
 import { db } from '../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { dbService } from '../lib/dbService';
@@ -97,6 +98,8 @@ export default function AdminControlQuestionsManager({
           }
         }
 
+        const curated = (await loadLesson(currentTopic.semester, currentTopic.order)).theoryQuestions;
+
         if (!isMounted) return;
 
         if (Array.isArray(remoteQuestions) && remoteQuestions.length > 0) {
@@ -107,7 +110,7 @@ export default function AdminControlQuestionsManager({
             order: currentTopic.order,
             title: currentTopic.title,
             controlQuestions: remoteQuestions
-          });
+          }, curated);
           setQuestions(norm);
         } else {
           // Fall back to guaranteed 30+ questions
@@ -116,20 +119,15 @@ export default function AdminControlQuestionsManager({
             semester: currentTopic.semester,
             order: currentTopic.order,
             title: currentTopic.title
-          });
+          }, curated);
           setQuestions(defaultQ);
         }
       } catch (err: any) {
         if (!isMounted) return;
         console.error("Error loading questions:", err);
-        // Fallback generator
-        const gen = generate30ControlQuestionsForTopic(
-          currentTopic.title?.uz || '',
-          '',
-          currentTopic.semester,
-          currentTopic.order
-        );
-        setQuestions(gen);
+        // Show nothing rather than generic questions: saving those would replace the real ones.
+        setQuestions([]);
+        setSaveError(err?.message || 'Savollar yuklanmadi. Sahifani yangilang.');
       } finally {
         if (isMounted) setLoading(false);
       }

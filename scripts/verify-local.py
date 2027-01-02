@@ -16,7 +16,7 @@ def backup_test():
         restored = Path(tmp) / 'restore'
         run(sys.executable, 'scripts/content-backup.py', archive)
         run(sys.executable, 'scripts/content-backup.py', archive, '--restore-to', restored)
-        files = [*root.glob('src/data/*.ts'), *(root / f for f in (
+        files = [*root.glob('src/data/*.ts'), *root.glob('server/content/*.ts'), *(root / f for f in (
             'firestore.rules', 'storage.rules', 'supabase-schema.sql', 'firestore.indexes.json'))]
         for source in files:
             if source.read_bytes() != (restored/source.relative_to(root)).read_bytes():

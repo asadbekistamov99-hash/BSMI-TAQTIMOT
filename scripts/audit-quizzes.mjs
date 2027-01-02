@@ -1,4 +1,4 @@
-import {ALL_CURATED_QUIZZES, getCuratedQuizzesForTopic} from '../src/data/topicQuizzesData.ts';
+import {ALL_CURATED_QUIZZES, getCuratedQuizzesForTopic} from '../server/content/topicQuizzesData.ts';
 import {ALL_39_TOPICS} from '../src/data/allSemesterTopics.ts';
 
 function audit(name, banks) {

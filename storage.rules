@@ -11,7 +11,7 @@ service firebase.storage {
     }
 
     match /midterms/{allPaths=**} {
-      allow read: if true;
+      allow read: if isAdmin(); // students open the saved download link, which carries its own token
       allow write: if isAdmin() && request.resource.size < 10 * 1024 * 1024 * 1024;
     }
 
@@ -29,13 +29,13 @@ service firebase.storage {
     // Bu blok bo'lmasa, standart "deny all" qoidasi tufayli yuklash "permission-denied" xatoligi bilan
     // muvaffaqiyatsiz tugaydi (aynan shu narsa taqdimot yuklashning ishlamasligiga sabab bo'lgan).
     match /presentations/{allPaths=**} {
-      allow read: if true;
+      allow read: if isAdmin(); // students open the saved download link, which carries its own token
       allow write: if isAdmin() && request.resource.size < 150 * 1024 * 1024; // 150MB gacha
     }
 
     // Video ma'ruzalar (Admin panel → Video Ma'ruzalar). Supabase `videos` bucket'i ishlamaganda zaxira.
     match /videos/{allPaths=**} {
-      allow read: if true;
+      allow read: if isAdmin(); // students open the saved download link, which carries its own token
       allow write: if isAdmin() && request.resource.size < 500 * 1024 * 1024; // 500MB gacha
     }
 

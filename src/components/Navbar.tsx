@@ -890,7 +890,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               <span>{language === 'uz' ? 'TAQDIMOT' : language === 'ru' ? 'ПРЕЗЕНТАЦИЯ' : 'PRESENTATION'}</span>
             </Link>
 
-            <GlobalSearch />
+            <GlobalSearch user={user} isAdmin={isAdmin} />
             
             <div className="flex items-center gap-3 xl:gap-4 border-l border-brand-border pl-4 2xl:pl-6">
               {/* Connection Status Indicator */}
@@ -995,7 +995,7 @@ export default function Navbar({ isAdmin, user, onLogout }: NavbarProps) {
               )}
             </div>
 
-            <GlobalSearch />
+            <GlobalSearch user={user} isAdmin={isAdmin} />
             
             <button onClick={() => setIsOpen(!isOpen)} aria-label={isOpen ? 'Menyuni yopish' : 'Menyuni ochish'} className="text-slate-600">
               {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}

@@ -48,11 +48,16 @@ test('isolated PostgreSQL policies and restore into a second cluster',async t=>{
   assert.equal((await rows("update payments set status='approved' returning id")).length,0);
   await db.exec(`set pilot.claims='{"app_metadata":{"role":"admin"}}';
     update payments set status='approved';
-    insert into storage.objects values ('presentations','slides.pdf'),('payments','receipt.pdf')`);
+    insert into storage.objects values ('presentations','slides.pdf'),('payments','receipt.pdf'),('atlas_models','bone.glb');
+    insert into topics(semester,"order",title,theory) values (1,1,'{}','{}');
+    insert into quizzes(topic_id,question,options,answer_index) values ('sem_1_top_1','{}','{}',0)`);
+  assert.equal((await rows('select id from topics')).length,1);
   assert.equal((await rows('select id from profiles')).length,2);
   await db.exec("set role anon; set pilot.uid=''; set pilot.claims='{}'");
   assert.deepEqual(await rows('select * from payments'),[]);
-  assert.deepEqual(await rows('select name from storage.objects'),[{name:'slides.pdf'}]);
+  assert.deepEqual(await rows('select name from storage.objects'),[{name:'bone.glb'}]);
+  assert.deepEqual(await rows('select id from topics'),[]);
+  assert.deepEqual(await rows('select id from quizzes'),[]);
   await db.exec('reset role');
   const snapshot=await db.dumpDataDir();
   const restored=new PGlite({extensions,loadDataDir:snapshot});
