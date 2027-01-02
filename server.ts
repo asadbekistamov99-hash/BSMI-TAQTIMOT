@@ -1,5 +1,6 @@
 import { chatAccess } from './server/chatAccess.js';
 import { installAdminAuth } from './server/adminAuth.js';
+import { installContent } from './server/contentAccess.js';
 import {
   cacheSet, chatInputError, perClientLimit, recentHistory, MAX_QUIZ_CHARS, MAX_THEORY_CHARS
 } from './server/aiLimits.js';
@@ -189,6 +190,7 @@ export async function createServerApp() {
   };
 
   const {requireAdmin, hasSession} = installAdminAuth(app);
+  installContent(app, requireAdmin, hasSession);
 
   // Public AI calls spend the server's Gemini quota. The limit is generous because a whole
   // classroom can share one IP; cached translations and personal keys are not counted.

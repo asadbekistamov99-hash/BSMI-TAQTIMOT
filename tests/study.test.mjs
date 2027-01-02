@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {ALL_39_TOPICS} from '../src/data/allSemesterTopics.ts';
-import {getCuratedQuizzesForTopic} from '../src/data/topicQuizzesData.ts';
+import {getCuratedQuizzesForTopic} from '../server/content/topicQuizzesData.ts';
 import {activity,history,mark,practice,record,stats,studentId} from '../src/lib/study.ts';
 
 for(const semester of [1,2,3]) test('semester '+semester+' practice preserves keys and covers multiple topics',()=>{

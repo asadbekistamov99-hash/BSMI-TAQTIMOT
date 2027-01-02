@@ -1,7 +1,7 @@
 import { collection, doc, getDocs, writeBatch, updateDoc, deleteDoc, Firestore } from 'firebase/firestore';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
-import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
-import { TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from '../data/trigeminalNervePdfContent';
+import { outlinesFor } from '../data/topicOutlines';
+import type { Topic } from '../types';
 
 export interface MergedTopic {
   id: string;
@@ -84,9 +84,10 @@ export function getTopicCanonicalKey(topic: any): { semester: number; order: num
 }
 
 /**
- * Merges a group of duplicate topic objects into one single comprehensive topic
+ * Merges a group of duplicate topic objects into one single comprehensive topic.
+ * `lessons` is the full built-in content; only the admin panel has it (loadAllLessons).
  */
-export function mergeTopicGroup(topicsList: any[]): MergedTopic {
+export function mergeTopicGroup(topicsList: any[], lessons?: Topic[]): MergedTopic {
   if (topicsList.length === 0) {
     throw new Error("Empty topics list cannot be merged");
   }
@@ -94,8 +95,8 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
   const { semester, order, key: canonicalId } = getTopicCanonicalKey(topicsList[0]);
 
   // Determine standard reference topic if exists in Semester 3
-  const sem3Detailed = (semester === 3 && order >= 1 && order <= SEMESTER_3_DETAILED_TOPICS.length)
-    ? SEMESTER_3_DETAILED_TOPICS[order - 1]
+  const sem3Detailed = semester === 3
+    ? (lessons ?? outlinesFor(3)).find(t => t.semester === 3 && t.order === order) ?? null
     : null;
 
   // 1. Merge Title
@@ -180,16 +181,14 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
   }
 
   if (!theoryUz && sem3Detailed) {
-    theoryUz = sem3Detailed.theory.uz;
+    theoryUz = sem3Detailed.theory.uz || '';
   }
 
   // The PDF supplied for semester 3's fifth cranial nerve is the authoritative
   // source. Legacy Firestore copies can be longer but are not the requested
   // lesson, so never let them replace the PDF content during a merge.
-  if (semester === 3 && order === 10) {
-    theoryUz = TEACHER_PASTED_TRIGEMINAL_THEORY;
-    theoryRu = TEACHER_PASTED_TRIGEMINAL_THEORY;
-    theoryEn = TEACHER_PASTED_TRIGEMINAL_THEORY;
+  if (order === 10 && sem3Detailed?.theory.uz) {
+    theoryUz = theoryRu = theoryEn = sem3Detailed.theory.uz;
   }
 
   // 3. Merge Latin Terms (deduplicate while preserving full formatted terms)
@@ -331,7 +330,7 @@ export function mergeTopicGroup(topicsList: any[]): MergedTopic {
  * groups them by semester and order, merges duplicate documents into 1,
  * and returns the clean unique list + instructions on what IDs to delete.
  */
-export function deduplicateAndMergeTopics(rawTopics: any[]): {
+export function deduplicateAndMergeTopics(rawTopics: any[], lessons?: Topic[]): {
   mergedTopics: MergedTopic[];
   duplicatesToDelete: { keepId: string; deleteIds: string[] }[];
 } {
@@ -349,7 +348,7 @@ export function deduplicateAndMergeTopics(rawTopics: any[]): {
   const duplicatesToDelete: { keepId: string; deleteIds: string[] }[] = [];
 
   for (const [, topicGroup] of groups.entries()) {
-    const merged = mergeTopicGroup(topicGroup);
+    const merged = mergeTopicGroup(topicGroup, lessons);
     mergedTopics.push(merged);
 
     // Identify duplicates to remove in Firestore
@@ -383,6 +382,7 @@ export function deduplicateAndMergeTopics(rawTopics: any[]): {
  */
 export async function cleanupFirestoreDuplicateTopics(
   db: Firestore,
+  lessons: Topic[],
   onProgress?: (message: string) => void
 ): Promise<{ mergedCount: number; deletedDocsCount: number }> {
   if (onProgress) onProgress("Bazada mavzular tahlil qilinmoqda...");
@@ -390,7 +390,7 @@ export async function cleanupFirestoreDuplicateTopics(
   const snap = await getDocs(collection(db, 'topics'));
   const allDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(allDocs);
+  const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(allDocs, lessons);
 
   let deletedDocsCount = 0;
   let mergedCount = mergedTopics.length;

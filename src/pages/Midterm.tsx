@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {cases} from '../data/clinicalCases';
 import {ALL_39_TOPICS} from '../data/allSemesterTopics';
-import {getCuratedQuizzesForTopic} from '../data/topicQuizzesData';
+import {loadSemesterQuizzes} from '../lib/paidContent';
 import {semesters} from '../lib/entitlements';
 import {mark,practice,record,studentId,type Card} from '../lib/study';
 
@@ -22,11 +22,24 @@ export default function Midterm({user,isAdmin}:{user:any;isAdmin:boolean}) {
   const [index,setIndex]=useState(0);
   const [score,setScore]=useState<number|null>(null);
   const [warning,setWarning]=useState('');
+  const [loading,setLoading]=useState(false);
   const card=cards[index];
   const title=semester?semester+'-semestr · Oraliq nazorat mashqi':'Klinik mashq · Namuna';
-  function begin(){
-    const groups=semester?ALL_39_TOPICS.filter(t=>t.semester===semester).map(t=>
-      getCuratedQuizzesForTopic(t).map(q=>({...q,topic:t.order+'-mavzu · '+t.section}))):sample;
+  async function begin(){
+    let groups:Card[][]=sample;
+    if(semester){
+      setLoading(true);
+      setWarning('');
+      try {
+        groups=(await loadSemesterQuizzes(semester)).map(({order,quizzes})=>{
+          const t=ALL_39_TOPICS.find(t=>t.semester===semester && t.order===order);
+          return quizzes.map(q=>({...q,topic:order+'-mavzu · '+(t?.section||'')}));
+        });
+      } catch(e) {
+        setWarning(e instanceof Error?e.message:'Savollar yuklanmadi.');
+        return;
+      } finally { setLoading(false); }
+    }
     const count=semester?size:4;
     const next=practice(groups,count);
     if(next.length<count){setWarning('Yetarli savol topilmadi. Kamroq savol tanlang.');return;}
@@ -51,7 +64,7 @@ export default function Midterm({user,isAdmin}:{user:any;isAdmin:boolean}) {
     {locked ? <p role="alert">Semestrga kirish muddati tugagan. Kabinetda obunani tekshiring.</p> :
     !cards.length ? <div className={box}>
       <label className="block font-bold">Mashq turi
-        <select className="block mt-2 w-full p-3 rounded-xl border" value={semester} onChange={e=>setSemester(Number(e.target.value))}>
+        <select className="block mt-2 w-full p-3 rounded-xl border" disabled={loading} value={semester} onChange={e=>setSemester(Number(e.target.value))}>
           <option value={0}>Namuna · 4 savol</option>
           {access.map(n=><option key={n} value={n}>{n}-semestr · Aralash test</option>)}
         </select>
@@ -61,7 +74,7 @@ export default function Midterm({user,isAdmin}:{user:any;isAdmin:boolean}) {
       </fieldset> : <p>Ikki klinik vaziyat bo‘yicha mashq qiling. 10, 30 va 50 savolli testlar obunadagi semestrlar uchun ochiladi.</p>}
       <p className="text-sm text-slate-600">Javoblarni yakunlashgacha o‘zgartirish mumkin. Natija va izohlar oxirida ko‘rsatiladi. Bu mashq rasmiy bahoga ta’sir qilmaydi.</p>
       <p className="text-sm text-slate-600">{semester?'Manba — BSMI Anatomy semestr savollari banki.':'Manba — 3-semestr, 6-mavzu, B va D bo‘limlari.'} Mustaqil ilmiy tekshiruv yakunlanmagan.</p>
-      <button className={button} onClick={begin}>Mashqni boshlash</button>
+      <button className={button} disabled={loading} onClick={begin}>{loading?'Yuklanmoqda…':'Mashqni boshlash'}</button>
     </div> : score===null ? <div className={box}>
       <div className="flex justify-between gap-2 text-sm font-bold text-teal-800"><span>{card.topic}</span><span className="whitespace-nowrap">{index+1} / {cards.length}</span></div>
       <progress aria-label="Belgilangan javoblar" className="w-full h-2 accent-teal-700" value={answers.filter(n=>n>=0).length} max={cards.length}/>

@@ -1,4 +1,4 @@
-import type { TopicReference } from '../types';
+import type { TopicReference } from '../../src/types.js';
 
 export const TRIGEMINAL_PDF_CONTENT_VERSION = 'teacher-pdf-v1';
 

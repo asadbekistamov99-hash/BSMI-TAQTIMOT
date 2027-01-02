@@ -182,12 +182,13 @@ create policy "Faqat Admin semestrlarni tahrirlay oladi" on public.semesters for
   coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
-create policy "Barcha mavzularni ko'ra oladi" on public.topics for select using (true);
+-- Pullik kontent: mavzu va testlarni faqat admin o'qiydi, talabalarga ularni sayt serveri beradi.
+drop policy if exists "Barcha mavzularni ko'ra oladi" on public.topics;
 create policy "Faqat Admin mavzularni tahrirlay oladi" on public.topics for all using (
   coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
 
-create policy "Barcha testlarni ko'ra oladi" on public.quizzes for select using (true);
+drop policy if exists "Barcha testlarni ko'ra oladi" on public.quizzes;
 create policy "Faqat Admin testlarni tahrirlay oladi" on public.quizzes for all using (
   coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'
 );
@@ -298,7 +299,8 @@ on conflict (id) do update set
 drop policy if exists "Storage: Public Read Access" on storage.objects;
 create policy "Storage: Public Read Access"
   on storage.objects for select
-  using (bucket_id in ('videos', 'presentations', 'lectures', 'atlas_models') or (bucket_id = 'payments' and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'));
+  -- Faqat ro'yxatni yopadi: ochiq bucketdagi fayl to'liq havolasi bilan baribir ochiladi.
+  using (bucket_id = 'atlas_models' or (bucket_id in ('videos', 'presentations', 'lectures', 'payments') and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin'));
 
 drop policy if exists "Storage: Public Upload Access" on storage.objects;
 create policy "Storage: Public Upload Access"

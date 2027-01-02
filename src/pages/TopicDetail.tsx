@@ -7,9 +7,8 @@ import { db, auth } from '../lib/firebase';
 import { Topic, AtlasEntry } from '../types';
 import { dbService } from '../lib/dbService';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS } from '../constants';
-import { SEMESTER_1_DETAILED_TOPICS } from '../data/semester1TopicsData';
-import { SEMESTER_2_DETAILED_TOPICS } from '../data/semester2TopicsData';
-import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
+import { outlinesFor } from '../data/topicOutlines';
+import { loadLesson, withLesson, type LessonContent } from '../lib/paidContent';
 import { getGlossaryTermsByTopic } from '../data/topicGlossaryData';
 import { motion } from 'motion/react';
 import { Book, Play, Image as ImageIcon, Languages, ChevronRight, ClipboardCheck, Lock, Sparkles, Clock, Maximize2, Minimize2, ZoomIn, ZoomOut, X, Type, BookOpen, Search, CheckCircle, Edit3, Trash2, History, Download, Bold, Italic, List, Heading, Code, Check, Stethoscope, Printer, BookA, Bookmark, Presentation, FileText, RefreshCw, Box, HelpCircle, Target } from 'lucide-react';
@@ -26,8 +25,7 @@ import TopicModelViewerModal from '../components/TopicModelViewerModal';
 import TopicTheoryQuestionsViewer from '../components/TopicTheoryQuestionsViewer';
 import TopicInteractiveQuizzesViewer from '../components/TopicInteractiveQuizzesViewer';
 import TopicPresentationSection from '../components/TopicPresentationSection';
-import { getTheoryQuestionsForTopic } from '../data/topicTheoryQuestionsData';
-import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
+import { getTheoryQuestionsForTopic } from '../data/controlQuestions';
 import { ANATOMY_MODELS, SEED_MODELS, type AnatomyModel } from '../data/anatomyModels';
 import { TOPIC_MODEL_MAP } from '../data/topicModelMap';
 import { getActiveUserAiKey } from '../lib/userAiKey';
@@ -36,7 +34,6 @@ import { useLanguage } from '../hooks/useLanguage';
 import { parseDate } from '../lib/dateUtils';
 import { isDirectVideoUrl } from '../lib/uploadHelper';
 import SEO from '../components/SEO';
-import { TRIGEMINAL_PDF_CONTENT_VERSION, TRIGEMINAL_PDF_REFERENCES, TEACHER_PASTED_TRIGEMINAL_THEORY } from '../data/trigeminalNervePdfContent';
 
 // Rasm yuklanmasa (buzuq havola) brauzerning xunuk "broken image" belgisi o'rniga
 // tekis Box ikonkasiga qaytadi.
@@ -156,13 +153,31 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
   const navigate = useNavigate();
   const { settings } = useSettings();
   const { t, getLocalized, language } = useLanguage();
-  const [topic, setTopic] = useState<Topic | null>(null);
+  const [savedTopic, setTopic] = useState<Topic | null>(null);
+  // Theory, questions and tests come from the server, and only for a paid semester.
+  const [lesson, setLesson] = useState<{ key: string; content: LessonContent | null; error: string } | null>(null);
+  const [lessonAttempt, setLessonAttempt] = useState(0);
+  const lessonKey = savedTopic ? `${savedTopic.semester}/${savedTopic.order || 1}` : '';
   const [loading, setLoading] = useState(true);
   const [isPaid, setIsPaid] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [paymentCreatedAt, setPaymentCreatedAt] = useState<Date | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const isAdmin = isAdminProp === true;
+  const lessonContent = isPaid && lesson?.key === lessonKey ? lesson.content : null;
+  const lessonError = isPaid && lesson?.key === lessonKey ? lesson.error : '';
+  const topic = React.useMemo(() => savedTopic && withLesson(savedTopic, lessonContent), [savedTopic, lessonContent]);
+
+  useEffect(() => {
+    if (!isPaid || !lessonKey) return;
+    let active = true;
+    const [semester, order] = lessonKey.split('/').map(Number);
+    setLesson(null);
+    loadLesson(semester, order)
+      .then(content => { if (active) setLesson({ key: lessonKey, content, error: '' }); })
+      .catch(err => { if (active) setLesson({ key: lessonKey, content: null, error: err?.message || 'Dars yuklanmadi.' }); });
+    return () => { active = false; };
+  }, [isPaid, lessonKey, lessonAttempt, user?.uid]);
 
   // Fullscreen & Reading Comfort States
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -226,10 +241,10 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
   })();
 
   // Ushbu mavzuga tegishli eng muhim nazariy savollar va javoblar
-  const theoryQuestions = React.useMemo(() => topic ? getTheoryQuestionsForTopic(topic) : [], [topic]);
+  const theoryQuestions = React.useMemo(() => topic && lesson ? getTheoryQuestionsForTopic(topic, lessonContent?.theoryQuestions) : [], [topic, lesson, lessonContent]);
 
   // Ushbu mavzuga tegishli interaktiv testlar
-  const topicQuizzes = React.useMemo(() => topic ? getCuratedQuizzesForTopic(topic) : [], [topic]);
+  const topicQuizzes = lessonContent?.quizzes ?? [];
 
   // Deep-link: agar URL da ?tab=... yoki ?model=... bo'lsa
   useEffect(() => {
@@ -416,9 +431,10 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
   };
 
   // Automatic translation within 10 seconds whenever language is switched
+  const hasTheory = Boolean(topic?.theory?.uz || typeof topic?.theory === 'string');
   useEffect(() => {
     translateRequest.current++;
-    if (topic && language !== 'uz') {
+    if (topic && hasTheory && language !== 'uz') {
       const uzText = topic.theory?.uz || (typeof topic.theory === 'string' ? topic.theory : '');
       const cacheKey = `translated_theory_${topic.id}_${language}`;
       const cached = localStorage.getItem(cacheKey);
@@ -440,7 +456,7 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
       setIsTranslating(false);
     }
     setTransError(null);
-  }, [topic?.id, language]);
+  }, [topic?.id, language, hasTheory]);
 
   const checkNeedsTranslation = (): boolean => {
     if (!topic || language === 'uz') return false;
@@ -732,23 +748,10 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
       // Immediate fallback resolution for 0ms latency and to prevent old topic from flickering
-      let initialFallback: Topic | null = null;
-      if (id.startsWith('sem_3_top_') || id.startsWith('sem3_topic_')) {
-        const index = parseInt(id.replace('sem_3_top_', '').replace('sem3_topic_', ''), 10) - 1;
-        if (index >= 0 && index < SEMESTER_3_DETAILED_TOPICS.length) {
-          initialFallback = SEMESTER_3_DETAILED_TOPICS[index];
-        }
-      } else if (id.startsWith('sem_1_top_') || id.startsWith('sem1_topic_')) {
-        const index = parseInt(id.replace('sem_1_top_', '').replace('sem1_topic_', ''), 10) - 1;
-        if (index >= 0 && index < SEMESTER_1_DETAILED_TOPICS.length) {
-          initialFallback = SEMESTER_1_DETAILED_TOPICS[index];
-        }
-      } else if (id.startsWith('sem_2_top_') || id.startsWith('sem2_topic_')) {
-        const index = parseInt(id.replace('sem_2_top_', '').replace('sem2_topic_', ''), 10) - 1;
-        if (index >= 0 && index < SEMESTER_2_DETAILED_TOPICS.length) {
-          initialFallback = SEMESTER_2_DETAILED_TOPICS[index];
-        }
-      }
+      const known = id.match(/^sem_?([123])_top(?:ic)?_(\d+)$/);
+      const initialFallback: Topic | null = known
+        ? outlinesFor(Number(known[1])).find(t => t.order === Number(known[2])) ?? null
+        : null;
 
       if (initialFallback) {
         setTopic(initialFallback);
@@ -796,29 +799,14 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
         if (topicData) {
           const canonicalId = `sem_${Number(topicData.semester)}_top_${Number(topicData.order || 1)}`;
           if (canonicalId !== topicData.id) {
-            const canonicalSnapshot = await getDoc(doc(db, 'topics', canonicalId));
-            if (canonicalSnapshot.exists()) {
+            // The rules refuse this read while the semester is locked.
+            const canonicalSnapshot = await getDoc(doc(db, 'topics', canonicalId)).catch(() => null);
+            if (canonicalSnapshot?.exists()) {
               topicData = { id: canonicalSnapshot.id, ...canonicalSnapshot.data() } as Topic;
             }
           }
         }
 
-        // Detailed medical theory enrichment if retrieved record was brief or placeholder
-        if (topicData) {
-          const sem = topicData.semester;
-          const ord = topicData.order || 1;
-          const detailedSource = sem === 1 ? SEMESTER_1_DETAILED_TOPICS : sem === 2 ? SEMESTER_2_DETAILED_TOPICS : sem === 3 ? SEMESTER_3_DETAILED_TOPICS : [];
-          const detailedMatch = detailedSource.find(d => d.order === ord);
-          if (detailedMatch && (!topicData.theory?.uz || topicData.theory.uz.length < 150)) {
-            topicData = {
-              ...topicData,
-              theory: detailedMatch.theory,
-              title: topicData.title?.uz ? topicData.title : detailedMatch.title
-            };
-          }
-
-        }
-        
         if (topicData) {
           // Robust enrichment: combine existing terms with complete curriculum glossary
           const curTerms = getGlossaryTermsByTopic(topicData.semester, topicData.order || 1);
@@ -1091,6 +1079,14 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
 
   const theoryText = getLocalized(topic.theory) || (typeof topic.theory === 'string' ? topic.theory : '');
 
+  if (!theoryText && lesson?.key !== lessonKey) {
+    return (
+      <div role="status" aria-label="Dars yuklanmoqda" className="flex items-center justify-center min-h-[60vh]">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+      </div>
+    );
+  }
+
   // Extract paragraphs of theory and study guide
   const theoryParagraphs = theoryText
     .split(/\n\n+/)
@@ -1199,6 +1195,14 @@ export default function TopicDetail({ isAdmin: isAdminProp, user }: { isAdmin?: 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 sm:gap-10">
           {/* Main Content Area */}
           <div className="lg:col-span-2 space-y-8 sm:space-y-10">
+            {lessonError && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <span>{lessonError}</span>
+                <button type="button" onClick={() => setLessonAttempt(n => n + 1)} className="font-bold underline">
+                  {language === 'uz' ? 'Qayta urinish' : language === 'ru' ? 'Повторить' : 'Retry'}
+                </button>
+              </div>
+            )}
             {/* Theory Card */}
             <div id="theory-card-top" className="bg-white p-5 sm:p-7 md:p-9 rounded-[32px] border border-brand-border shadow-xl shadow-slate-200/50">
               {/* TOP NAVIGATION BAR: 1, 2, 3, 4, 5 on the LEFT; 6, 7, 8 + PDF + Kengaytirish on the RIGHT */}

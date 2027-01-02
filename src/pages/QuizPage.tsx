@@ -6,7 +6,7 @@ import { db, auth } from '../lib/firebase';
 import { dbService, isSupabaseEnabled } from '../lib/dbService';
 import { getActiveUserAiKey } from '../lib/userAiKey';
 import { Quiz, Topic } from '../types';
-import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
+import { loadLesson } from '../lib/paidContent';
 import { ALL_39_TOPICS } from '../data/allSemesterTopics';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Award, Lock, Clock, Sparkles, Languages } from 'lucide-react';
@@ -56,6 +56,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [topic, setTopic] = useState<Topic | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isPaid, setIsPaid] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [paymentCreatedAt, setPaymentCreatedAt] = useState<Date | null>(null);
@@ -246,6 +247,7 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
       setIsPaid(false);
       setIsPending(false);
       setQuizzes([]);
+      setLoadError('');
 
       try {
         // Fetch topic first to know the semester
@@ -299,16 +301,18 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
           }
 
           if (unlocked) {
-            let data = await dbService.getQuizzes(topicId);
+            let data = await dbService.getQuizzes(topicId).catch(() => []);
             if (!active) return;
             if (!data || data.length === 0) {
-              data = getCuratedQuizzesForTopic(topicData);
+              data = (await loadLesson(Number(topicData.semester), Number(topicData.order))).quizzes;
+              if (!active) return;
             }
             setQuizzes(data);
           }
         }
       } catch (error) {
         console.error("Error fetching quizzes/payment:", error);
+        if (active) setLoadError(error instanceof Error ? error.message : 'Test yuklanmadi.');
       } finally {
         if (active) setLoading(false);
       }
@@ -435,6 +439,20 @@ export default function QuizPage({ isAdmin: isAdminProp, user }: { isAdmin?: boo
             }}
           />
         )}
+      </div>
+    );
+  }
+
+  if (quizzes.length === 0 && loadError) {
+    return (
+      <div role="alert" className="max-w-xl mx-auto px-4 py-20 text-center">
+        <h1 className="text-2xl font-black text-brand-primary">
+          { { uz: "Test yuklanmadi", ru: "Тест не загрузился", en: "The quiz did not load" }[language] }
+        </h1>
+        <p className="text-brand-muted mt-4">{loadError}</p>
+        <button onClick={() => window.location.reload()} className="mt-8 px-8 py-4 bg-brand-primary text-white font-black rounded-xl uppercase tracking-widest text-xs">
+          { { uz: "Qayta urinish", ru: "Повторить", en: "Retry" }[language] }
+        </button>
       </div>
     );
   }

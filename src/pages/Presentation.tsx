@@ -248,9 +248,10 @@ export default function Presentation({ user, isAdmin = false }: PresentationProp
     }
   };
 
+  // Presentation files are readable only for paid semesters, so reload when access changes.
   useEffect(() => {
     loadTopics();
-  }, []);
+  }, [user?.uid, user?.purchasedSemesters?.join(), isAdmin]);
 
   // Auto-select and open topic from URL query (from Topic lecture page)
   useEffect(() => {

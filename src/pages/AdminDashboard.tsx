@@ -12,9 +12,8 @@ import { isAppwriteConfigured, appwriteDatabaseId } from '../lib/appwrite';
 import { onAuthStateChanged, signOut, signInWithPopup } from 'firebase/auth';
 import { Topic, Quiz, AtlasEntry, UserPayment, Announcement, MidtermFile, Semester } from '../types';
 import { SEMESTER_1_TOPICS, SEMESTER_2_TOPICS, SEMESTER_3_TOPICS } from '../constants';
-import { SEMESTER_3_DETAILED_TOPICS } from '../data/semester3TopicsData';
+import { loadAllLessons, loadLesson } from '../lib/paidContent';
 import { deduplicateAndMergeTopics, cleanupFirestoreDuplicateTopics } from '../lib/topicDeduplication';
-import { getCuratedQuizzesForTopic } from '../data/topicQuizzesData';
 import bsmiLogo from '../assets/images/bsmi.webp';
 import { ref, uploadBytes, getDownloadURL, uploadBytesResumable } from 'firebase/storage';
 import mammoth from 'mammoth';
@@ -2344,7 +2343,7 @@ function ContentManager({ searchQuery }: { searchQuery: string }) {
       // Theory editor must use the same canonical topic list as the main manager.
       // This prevents aliases such as sem3_topic_10 and random legacy IDs from
       // appearing as separate copies of the same lesson.
-      const { mergedTopics } = deduplicateAndMergeTopics(validTopics);
+      const { mergedTopics } = deduplicateAndMergeTopics(validTopics, await loadAllLessons().catch(() => undefined));
       setTopics(mergedTopics);
     } catch (error) {
       console.error(error);
@@ -8524,8 +8523,9 @@ function TopicManager({ searchQuery, authUser, requestConfirm }: { searchQuery: 
       async () => {
         setLoading(true);
         try {
+          const lessons = (await loadAllLessons()).filter(t => t.semester === 3);
           const batch = writeBatch(db);
-          SEMESTER_3_DETAILED_TOPICS.forEach((topicData, idx) => {
+          lessons.forEach((topicData, idx) => {
             const docId = `sem_3_top_${idx + 1}`;
             const ref = doc(db, 'topics', docId);
             batch.set(ref, {
@@ -8558,7 +8558,7 @@ function TopicManager({ searchQuery, authUser, requestConfirm }: { searchQuery: 
       async () => {
         setLoading(true);
         try {
-          const res = await cleanupFirestoreDuplicateTopics(db);
+          const res = await cleanupFirestoreDuplicateTopics(db, await loadAllLessons());
           alert(`Muvaffaqiyatli yakunlandi!\n${res.deletedDocsCount} ta ortiqcha takrorlangan hujjat tozalandi va ${res.mergedCount} ta yagona standart mavzuga birlashtirildi.`);
           await fetchTopics();
         } catch (err: any) {
@@ -8582,6 +8582,8 @@ function TopicManager({ searchQuery, authUser, requestConfirm }: { searchQuery: 
       async () => {
         setLoading(true);
         try {
+          // Load the lessons first: if this fails, nothing has been deleted yet.
+          const lessons = (await loadAllLessons()).filter(t => t.semester === 3);
           const snap = await getDocs(collection(db, 'topics'));
           const batchDelete = writeBatch(db);
           snap.docs.forEach(d => {
@@ -8628,7 +8630,7 @@ function TopicManager({ searchQuery, authUser, requestConfirm }: { searchQuery: 
           await sem2Batch.commit();
 
           const sem3Batch = writeBatch(db);
-          SEMESTER_3_DETAILED_TOPICS.forEach((topicData, idx) => {
+          lessons.forEach((topicData, idx) => {
             const ref = doc(db, 'topics', `sem_3_top_${idx + 1}`);
             sem3Batch.set(ref, {
               ...topicData,
@@ -8662,7 +8664,7 @@ function TopicManager({ searchQuery, authUser, requestConfirm }: { searchQuery: 
       });
 
       // Deduplicate and consolidate all duplicate entries into one unified topic
-      const { mergedTopics } = deduplicateAndMergeTopics(validTopics);
+      const { mergedTopics } = deduplicateAndMergeTopics(validTopics, await loadAllLessons().catch(() => undefined));
       setTopics(mergedTopics);
     } catch (error) {
       console.error(error);
@@ -9364,7 +9366,7 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
       });
 
       // Canonical 39 topics (13 per semester) deduplication
-      const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(validTopics);
+      const { mergedTopics, duplicatesToDelete } = deduplicateAndMergeTopics(validTopics, await loadAllLessons().catch(() => undefined));
 
       const idMap: Record<string, string> = {};
       const delIds: string[] = [];
@@ -9446,10 +9448,12 @@ function QuizManager({ searchQuery, requestConfirm }: { searchQuery: string, req
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          {selectedTopicId && <button className="rounded-xl border px-4 py-2" onClick={() => {
+          {selectedTopicId && <button className="rounded-xl border px-4 py-2" onClick={async () => {
             const topic = topics.find(t => t.id === selectedTopicId);
             const existing = new Set(getTopicQuizzes(selectedTopicId).map(q => q.question.trim().toLowerCase()));
-            const draft = getCuratedQuizzesForTopic(topic).find(q => !existing.has(q.question.trim().toLowerCase()));
+            const bank = await loadLesson(Number(topic?.semester), Number(topic?.order)).catch(err => err as Error);
+            if (bank instanceof Error) return alert(bank.message);
+            const draft = bank.quizzes.find(q => !existing.has(q.question.trim().toLowerCase()));
             if (!draft) return alert('Bankda yangi savol qolmadi.');
             const {id, ...fields} = draft;
             setEditing({...fields, topicId: selectedTopicId});

@@ -8,15 +8,16 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 schemas = {'firestore.rules', 'storage.rules', 'supabase-schema.sql'}
 optional = {'firestore.indexes.json'}
+lessons = (Path('src/data'), Path('server/content'))
 def allowed(name):
     p = Path(name)
-    return name in schemas or name in optional or (p.parent == Path('src/data') and p.suffix == '.ts' and name == p.as_posix())
+    return name in schemas or name in optional or (p.parent in lessons and p.suffix == '.ts' and name == p.as_posix())
 
 def digest(blob):
     return hashlib.sha256(blob).hexdigest()
 
 def backup(path):
-    names = sorted(schemas | optional | {p.relative_to(root).as_posix() for p in (root/'src/data').glob('*.ts')})
+    names = sorted(schemas | optional | {p.relative_to(root).as_posix() for d in lessons for p in (root/d).glob('*.ts')})
     manifest = {}
     with zipfile.ZipFile(path, 'x', zipfile.ZIP_DEFLATED) as archive:
         for name in names:

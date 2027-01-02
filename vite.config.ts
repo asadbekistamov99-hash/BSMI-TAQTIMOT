@@ -25,7 +25,8 @@ export default defineConfig(({mode}) => {
       hmr: process.env.DISABLE_HMR !== 'true',
     },
     build: {
-      sourcemap: true,
+      // Source maps would publish the original sources next to the site.
+      sourcemap: false,
       rollupOptions: {
         output: {
           manualChunks(id) {
